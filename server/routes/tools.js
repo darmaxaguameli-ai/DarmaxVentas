@@ -2,6 +2,37 @@ const express = require('express');
 const router = express.Router();
 const prisma = require('../lib/prisma');
 const { verifyToken, requirePermission } = require('../middleware/auth');
+const { PERMISSIONS, allCrud } = require('../constants/permissions');
+const { ensureModelMaterialSchema } = require('../utils/dbSync');
+
+const QUOTES_CLIENT_READ = [...allCrud('cotizadores.clientes'), ...allCrud('cotizadores.distribucion')];
+const QUOTES_CLIENT_CREATE = [PERMISSIONS.COTIZADORES.CLIENTES_CREAR, PERMISSIONS.COTIZADORES.DISTRIBUCION_CREAR];
+const QUOTES_CLIENT_EDIT = [PERMISSIONS.COTIZADORES.CLIENTES_EDITAR, PERMISSIONS.COTIZADORES.DISTRIBUCION_EDITAR];
+const QUOTES_CLIENT_DELETE = [PERMISSIONS.COTIZADORES.CLIENTES_ELIMINAR, PERMISSIONS.COTIZADORES.DISTRIBUCION_ELIMINAR];
+
+const QUOTES_DIST_READ = [...allCrud('cotizadores.distribucion'), ...allCrud('cotizadores.clientes')];
+const QUOTES_DIST_CREATE = [PERMISSIONS.COTIZADORES.DISTRIBUCION_CREAR, PERMISSIONS.COTIZADORES.CLIENTES_CREAR];
+const QUOTES_DIST_EDIT = [PERMISSIONS.COTIZADORES.DISTRIBUCION_EDITAR, PERMISSIONS.COTIZADORES.CLIENTES_EDITAR];
+const QUOTES_DIST_DELETE = [PERMISSIONS.COTIZADORES.DISTRIBUCION_ELIMINAR, PERMISSIONS.COTIZADORES.CLIENTES_ELIMINAR];
+
+const LEGAL_READ = [...allCrud('legal.area'), ...allCrud('legal.documentos'), ...allCrud('ingenieria.mapa')];
+const LEGAL_CREATE = [PERMISSIONS.LEGAL.AREA_LEGAL_CREAR, PERMISSIONS.LEGAL.DOCUMENTOS_CREAR];
+const LEGAL_EDIT = [PERMISSIONS.LEGAL.AREA_LEGAL_EDITAR, PERMISSIONS.LEGAL.DOCUMENTOS_EDITAR];
+const LEGAL_DELETE = [PERMISSIONS.LEGAL.AREA_LEGAL_ELIMINAR, PERMISSIONS.LEGAL.DOCUMENTOS_ELIMINAR];
+
+const INSTALL_MODELS_READ = [
+  ...allCrud('ingenieria.instalacion'),
+  ...allCrud('ingenieria.inventario'),
+  ...allCrud('cotizadores.clientes'),
+  ...allCrud('cotizadores.distribucion'),
+];
+const INSTALL_MODELS_CREATE = [PERMISSIONS.INGENIERIA.INSTALACION_CREAR];
+const INSTALL_MODELS_EDIT = [PERMISSIONS.INGENIERIA.INSTALACION_EDITAR];
+const INSTALL_MODELS_DELETE = [PERMISSIONS.INGENIERIA.INSTALACION_ELIMINAR];
+
+const SHOWCASE_CREATE = [PERMISSIONS.INGENIERIA.MAPA_CREAR];
+const SHOWCASE_EDIT = [PERMISSIONS.INGENIERIA.MAPA_EDITAR];
+const SHOWCASE_DELETE = [PERMISSIONS.INGENIERIA.MAPA_ELIMINAR];
 const fs = require('fs');
 const path = require('path');
 const multer = require('multer');
@@ -33,7 +64,7 @@ const upload = multer({
 });
 
 // --- COTIZACIONES ---
-router.get('/cotizaciones', verifyToken, requirePermission('canAccessQuotes'), async (req, res) => {
+router.get('/cotizaciones', verifyToken, requirePermission(QUOTES_CLIENT_READ), async (req, res) => {
     try {
         const quotes = await prisma.cotizacion.findMany({ orderBy: { folio: 'desc' } });
         res.json(quotes);
@@ -42,7 +73,7 @@ router.get('/cotizaciones', verifyToken, requirePermission('canAccessQuotes'), a
     }
 });
 
-router.post('/cotizaciones', verifyToken, requirePermission('canAccessQuotes'), async (req, res) => {
+router.post('/cotizaciones', verifyToken, requirePermission(QUOTES_CLIENT_CREATE), async (req, res) => {
     try {
         const data = req.body;
         const quote = await prisma.cotizacion.create({
@@ -71,7 +102,7 @@ router.post('/cotizaciones', verifyToken, requirePermission('canAccessQuotes'), 
     }
 });
 
-router.put('/cotizaciones/:id', verifyToken, requirePermission('canAccessQuotes'), async (req, res) => {
+router.put('/cotizaciones/:id', verifyToken, requirePermission(QUOTES_CLIENT_EDIT), async (req, res) => {
     try {
         const { id } = req.params;
         const data = req.body;
@@ -102,7 +133,7 @@ router.put('/cotizaciones/:id', verifyToken, requirePermission('canAccessQuotes'
     }
 });
 
-router.delete('/cotizaciones/:id', verifyToken, requirePermission('canAccessQuotes'), async (req, res) => {
+router.delete('/cotizaciones/:id', verifyToken, requirePermission(QUOTES_CLIENT_DELETE), async (req, res) => {
     try {
         await prisma.cotizacion.delete({ where: { id: req.params.id } });
         res.json({ message: 'Cotización eliminada' });
@@ -111,7 +142,7 @@ router.delete('/cotizaciones/:id', verifyToken, requirePermission('canAccessQuot
     }
 });
 
-router.get('/cotizaciones/:id', verifyToken, requirePermission('canAccessQuotes'), async (req, res) => {
+router.get('/cotizaciones/:id', verifyToken, requirePermission(QUOTES_CLIENT_READ), async (req, res) => {
     try {
         const quote = await prisma.cotizacion.findUnique({ where: { id: req.params.id } });
         if (!quote) return res.status(404).json({ error: 'Cotización no encontrada' });
@@ -121,7 +152,7 @@ router.get('/cotizaciones/:id', verifyToken, requirePermission('canAccessQuotes'
     }
 });
 
-router.get('/cotizaciones/folio/:folio', verifyToken, requirePermission('canAccessQuotes'), async (req, res) => {
+router.get('/cotizaciones/folio/:folio', verifyToken, requirePermission(QUOTES_CLIENT_READ), async (req, res) => {
     try {
         const quote = await prisma.cotizacion.findFirst({ where: { folio: parseInt(req.params.folio) } });
         if (!quote) return res.status(404).json({ error: 'Cotización no encontrada' });
@@ -131,7 +162,7 @@ router.get('/cotizaciones/folio/:folio', verifyToken, requirePermission('canAcce
     }
 });
 
-router.get('/cotizaciones/cliente/:nombre', verifyToken, requirePermission('canAccessQuotes'), async (req, res) => {
+router.get('/cotizaciones/cliente/:nombre', verifyToken, requirePermission(QUOTES_CLIENT_READ), async (req, res) => {
     try {
         const quotes = await prisma.cotizacion.findMany({ 
             where: { nombreCliente: { contains: req.params.nombre, mode: 'insensitive' } },
@@ -155,7 +186,7 @@ router.get('/cotizaciones/public/:id', async (req, res) => {
 });
 
 // --- SOLICITUDES ---
-router.get('/solicitudes', verifyToken, requirePermission('canAccessDistributorQuotes'), async (req, res) => {
+router.get('/solicitudes', verifyToken, requirePermission(QUOTES_DIST_READ), async (req, res) => {
     try {
         const solicitudes = await prisma.solicitudProducto.findMany({ orderBy: { folio: 'desc' } });
         res.json(solicitudes);
@@ -164,7 +195,7 @@ router.get('/solicitudes', verifyToken, requirePermission('canAccessDistributorQ
     }
 });
 
-router.post('/solicitudes', verifyToken, requirePermission('canAccessDistributorQuotes'), async (req, res) => {
+router.post('/solicitudes', verifyToken, requirePermission(QUOTES_DIST_CREATE), async (req, res) => {
     try {
         const solicitud = await prisma.solicitudProducto.create({ data: req.body });
         res.json(solicitud);
@@ -173,7 +204,7 @@ router.post('/solicitudes', verifyToken, requirePermission('canAccessDistributor
     }
 });
 
-router.get('/solicitudes/:id', verifyToken, requirePermission('canAccessDistributorQuotes'), async (req, res) => {
+router.get('/solicitudes/:id', verifyToken, requirePermission(QUOTES_DIST_READ), async (req, res) => {
     try {
         const solicitud = await prisma.solicitudProducto.findUnique({ where: { id: req.params.id } });
         res.json(solicitud);
@@ -182,7 +213,7 @@ router.get('/solicitudes/:id', verifyToken, requirePermission('canAccessDistribu
     }
 });
 
-router.get('/solicitudes/folio/:folio', verifyToken, requirePermission('canAccessDistributorQuotes'), async (req, res) => {
+router.get('/solicitudes/folio/:folio', verifyToken, requirePermission(QUOTES_DIST_READ), async (req, res) => {
     try {
         const solicitud = await prisma.solicitudProducto.findUnique({ where: { folio: parseInt(req.params.folio) } });
         res.json(solicitud);
@@ -191,7 +222,7 @@ router.get('/solicitudes/folio/:folio', verifyToken, requirePermission('canAcces
     }
 });
 
-router.put('/solicitudes/:id', verifyToken, requirePermission('canAccessDistributorQuotes'), async (req, res) => {
+router.put('/solicitudes/:id', verifyToken, requirePermission(QUOTES_DIST_EDIT), async (req, res) => {
     try {
         const solicitud = await prisma.solicitudProducto.update({
             where: { id: req.params.id },
@@ -203,7 +234,7 @@ router.put('/solicitudes/:id', verifyToken, requirePermission('canAccessDistribu
     }
 });
 
-router.delete('/solicitudes/:id', verifyToken, requirePermission('canAccessDistributorQuotes'), async (req, res) => {
+router.delete('/solicitudes/:id', verifyToken, requirePermission(QUOTES_DIST_DELETE), async (req, res) => {
     try {
         await prisma.solicitudProducto.delete({ where: { id: req.params.id } });
         res.json({ message: 'Solicitud eliminada' });
@@ -213,7 +244,7 @@ router.delete('/solicitudes/:id', verifyToken, requirePermission('canAccessDistr
 });
 
 // --- LEGAL ---
-router.get('/legal', verifyToken, requirePermission('canAccessLegal'), async (req, res) => {
+router.get('/legal', verifyToken, requirePermission(LEGAL_READ), async (req, res) => {
     try {
         const documents = await prisma.legalDocument.findMany({ orderBy: { createdAt: 'desc' } });
         res.json(documents);
@@ -222,13 +253,13 @@ router.get('/legal', verifyToken, requirePermission('canAccessLegal'), async (re
     }
 });
 
-router.post('/legal/upload', verifyToken, requirePermission('canAccessLegal'), upload.single('archivo'), (req, res) => {
+router.post('/legal/upload', verifyToken, requirePermission(LEGAL_CREATE), upload.single('archivo'), (req, res) => {
     if (!req.file) return res.status(400).json({ error: 'No se subió ningún archivo.' });
     const fileUrl = `storage/contratos/${req.file.filename}`;
     res.json({ url: fileUrl });
 });
 
-router.post('/legal', verifyToken, requirePermission('canAccessLegal'), async (req, res) => {
+router.post('/legal', verifyToken, requirePermission(LEGAL_CREATE), async (req, res) => {
     try {
         const { nombre, descripcion, archivoUrl } = req.body;
         const document = await prisma.legalDocument.create({
@@ -240,7 +271,7 @@ router.post('/legal', verifyToken, requirePermission('canAccessLegal'), async (r
     }
 });
 
-router.put('/legal/:id', verifyToken, requirePermission('canAccessLegal'), async (req, res) => {
+router.put('/legal/:id', verifyToken, requirePermission(LEGAL_EDIT), async (req, res) => {
     try {
         const { id } = req.params;
         const { nombre, descripcion, archivoUrl } = req.body;
@@ -254,11 +285,8 @@ router.put('/legal/:id', verifyToken, requirePermission('canAccessLegal'), async
     }
 });
 
-router.delete('/legal/:id', verifyToken, requirePermission('canAccessLegal'), async (req, res) => {
+router.delete('/legal/:id', verifyToken, requirePermission(LEGAL_DELETE), async (req, res) => {
     try {
-        if (req.user.role !== 'ADMIN') {
-            return res.status(403).json({ error: 'Solo los administradores pueden borrar documentos legales.' });
-        }
         await prisma.legalDocument.delete({ where: { id: req.params.id } });
         res.json({ message: 'Documento legal eliminado' });
     } catch (error) {
@@ -266,7 +294,7 @@ router.delete('/legal/:id', verifyToken, requirePermission('canAccessLegal'), as
     }
 });
 
-router.get('/legal/archivo/:id', verifyToken, requirePermission('canAccessLegal'), async (req, res) => {
+router.get('/legal/archivo/:id', verifyToken, requirePermission(LEGAL_READ), async (req, res) => {
     try {
         const { id } = req.params;
         const doc = await prisma.legalDocument.findUnique({ where: { id } });
@@ -282,100 +310,179 @@ router.get('/legal/archivo/:id', verifyToken, requirePermission('canAccessLegal'
 });
 
 // --- INSTALLATION MODELS ---
-router.get('/installation-models', verifyToken, requirePermission('canAccessInstallation'), async (req, res) => {
-  try {
-    const models = await prisma.installationModel.findMany({ 
-      include: { 
-        materials: { include: { product: true } },
-        modules: { include: { module: { include: { materials: { include: { product: true } } } } } }
-      }, 
-      orderBy: { name: 'asc' } 
+// Helper: clasifica cada material recibido en materialId (InstallationMaterial) o productId (Product)
+// para evitar errores de Foreign Key cuando se seleccionan materiales del Inventario para Instalación.
+const resolveModelMaterialsForCreate = async (materials = []) => {
+  if (!Array.isArray(materials) || materials.length === 0) return [];
+
+  const candidateIds = Array.from(
+    new Set(
+      materials
+        .flatMap((m) => [m.materialId, m.productId])
+        .filter((id) => typeof id === 'string' && id.trim() !== '')
+    )
+  );
+
+  if (candidateIds.length === 0) return [];
+
+  const [foundMaterials, foundProducts] = await Promise.all([
+    prisma.installationMaterial.findMany({
+      where: { id: { in: candidateIds } },
+      select: { id: true },
+    }),
+    prisma.product.findMany({
+      where: { id: { in: candidateIds } },
+      select: { id: true },
+    }),
+  ]);
+
+  const validMaterialIds = new Set(foundMaterials.map((x) => x.id));
+  const validProductIds = new Set(foundProducts.map((x) => x.id));
+
+  const createList = [];
+  for (const m of materials) {
+    const rawMatId = m.materialId && validMaterialIds.has(m.materialId)
+      ? m.materialId
+      : m.productId && validMaterialIds.has(m.productId)
+        ? m.productId
+        : null;
+
+    const rawProdId = !rawMatId && m.productId && validProductIds.has(m.productId)
+      ? m.productId
+      : !rawMatId && m.materialId && validProductIds.has(m.materialId)
+        ? m.materialId
+        : null;
+
+    if (!rawMatId && !rawProdId) continue;
+
+    createList.push({
+      quantity: parseFloat(m.quantity) || 1,
+      unit: m.unit || 'Pza',
+      materialId: rawMatId,
+      productId: rawProdId,
     });
+  }
 
-    // Cargar todos los materiales técnicos de instalación para hidratar la respuesta
-    const allMaterials = await prisma.installationMaterial.findMany();
-    const materialsMap = new Map(allMaterials.map(m => [m.id, m]));
+  return createList;
+};
 
-    // Hidratar tanto los materiales directos como los submódulos integrados
-    const enrichedModels = models.map(model => {
-      const enrichMat = (mat) => {
-        const matId = mat.productId || mat.id;
-        const foundMat = materialsMap.get(matId);
-        return {
-          ...mat,
-          material: foundMat || null,
-          product: mat.product || (foundMat ? {
-            id: foundMat.id,
-            name: foundMat.name,
-            category: foundMat.category,
-            stock: foundMat.stock,
-            price: foundMat.cost || 0
-          } : null)
-        };
-      };
+const hydrateInstallationModels = (models, materialsMap) => {
+  const enrichMat = (mat) => {
+    const resolvedMaterial =
+      mat.material ||
+      (mat.materialId ? materialsMap.get(mat.materialId) : null) ||
+      (mat.productId ? materialsMap.get(mat.productId) : null) ||
+      null;
 
-      return {
-        ...model,
-        materials: (model.materials || []).map(enrichMat),
-        modules: (model.modules || []).map(modJoin => {
-          if (!modJoin.module) return modJoin;
-          return {
-            ...modJoin,
-            module: {
-              ...modJoin.module,
-              materials: (modJoin.module.materials || []).map(enrichMat)
+    return {
+      ...mat,
+      materialId: mat.materialId || resolvedMaterial?.id || null,
+      material: resolvedMaterial,
+      product:
+        mat.product ||
+        (resolvedMaterial
+          ? {
+              id: resolvedMaterial.id,
+              name: resolvedMaterial.name,
+              category: resolvedMaterial.category,
+              stock: resolvedMaterial.stock,
+              price: resolvedMaterial.cost || 0,
             }
-          };
-        })
-      };
-    });
+          : null),
+    };
+  };
 
-    res.json(enrichedModels);
+  return models.map((model) => ({
+    ...model,
+    materials: (model.materials || []).map(enrichMat),
+    modules: (model.modules || []).map((modJoin) => {
+      if (!modJoin.module) return modJoin;
+      return {
+        ...modJoin,
+        module: {
+          ...modJoin.module,
+          materials: (modJoin.module.materials || []).map(enrichMat),
+        },
+      };
+    }),
+  }));
+};
+
+const INSTALLATION_MODEL_INCLUDE = {
+  materials: { include: { material: true, product: true } },
+  modules: {
+    include: {
+      module: {
+        include: {
+          materials: { include: { material: true, product: true } },
+        },
+      },
+    },
+  },
+};
+
+router.get('/installation-models', verifyToken, requirePermission(INSTALL_MODELS_READ), async (req, res) => {
+  try {
+    await ensureModelMaterialSchema();
+    const [models, allMaterials] = await Promise.all([
+      prisma.installationModel.findMany({
+        include: INSTALLATION_MODEL_INCLUDE,
+        orderBy: { name: 'asc' },
+      }),
+      prisma.installationMaterial.findMany(),
+    ]);
+
+    const materialsMap = new Map(allMaterials.map((m) => [m.id, m]));
+    res.json(hydrateInstallationModels(models, materialsMap));
   } catch (error) {
     console.error("Error fetching installation models:", error);
     res.status(500).json({ error: 'Error fetching models', details: error.message });
   }
 });
 
-router.post('/installation-models', verifyToken, requirePermission('canAccessInstallation'), async (req, res) => {
+router.post('/installation-models', verifyToken, requirePermission(INSTALL_MODELS_CREATE), async (req, res) => {
   try {
+    await ensureModelMaterialSchema();
     const { name, description, isModule, materials, moduleIds } = req.body;
+    const materialsToCreate = await resolveModelMaterialsForCreate(materials);
+    const uniqueModuleIds = Array.from(new Set((moduleIds || []).filter(Boolean)));
+
     const model = await prisma.installationModel.create({
       data: {
         name,
         description,
         isModule: !!isModule,
         materials: {
-          create: (materials || []).map(m => ({
-            quantity: parseFloat(m.quantity) || 1,
-            unit: m.unit || 'Pza',
-            productId: m.productId || m.materialId || null
-          }))
+          create: materialsToCreate,
         },
         modules: {
-          create: (moduleIds || []).map(mid => ({
+          create: uniqueModuleIds.map((mid) => ({
             moduleId: mid,
-            quantity: 1
-          }))
-        }
+            quantity: 1,
+          })),
+        },
       },
-      include: { 
-        materials: { include: { product: true } }, 
-        modules: { include: { module: true } } 
-      }
+      include: INSTALLATION_MODEL_INCLUDE,
     });
-    res.json(model);
+
+    const allMaterials = await prisma.installationMaterial.findMany();
+    const materialsMap = new Map(allMaterials.map((m) => [m.id, m]));
+    res.json(hydrateInstallationModels([model], materialsMap)[0]);
   } catch (error) {
     console.error('Error al crear modelo de instalación:', error);
     res.status(500).json({ error: 'Error al crear modelo de instalación', details: error.message });
   }
 });
 
-router.put('/installation-models/:id', verifyToken, requirePermission('canAccessInstallation'), async (req, res) => {
+router.put('/installation-models/:id', verifyToken, requirePermission(INSTALL_MODELS_EDIT), async (req, res) => {
   try {
+    await ensureModelMaterialSchema();
     const { id } = req.params;
     const { name, description, isModule, materials, moduleIds } = req.body;
-    
+
+    const materialsToCreate = await resolveModelMaterialsForCreate(materials);
+    const uniqueModuleIds = Array.from(new Set((moduleIds || []).filter((mid) => mid && mid !== id)));
+
     // Limpiar relaciones anteriores
     await prisma.modelMaterial.deleteMany({ where: { installationModelId: id } });
     await prisma.installationModuleJoin.deleteMany({ where: { modelId: id } });
@@ -387,32 +494,28 @@ router.put('/installation-models/:id', verifyToken, requirePermission('canAccess
         description,
         isModule: !!isModule,
         materials: {
-          create: (materials || []).map(m => ({
-            quantity: parseFloat(m.quantity) || 1,
-            unit: m.unit || 'Pza',
-            productId: m.productId || m.materialId || null
-          }))
+          create: materialsToCreate,
         },
         modules: {
-          create: (moduleIds || []).map(mid => ({
+          create: uniqueModuleIds.map((mid) => ({
             moduleId: mid,
-            quantity: 1
-          }))
-        }
+            quantity: 1,
+          })),
+        },
       },
-      include: { 
-        materials: { include: { product: true } }, 
-        modules: { include: { module: true } } 
-      }
+      include: INSTALLATION_MODEL_INCLUDE,
     });
-    res.json(model);
+
+    const allMaterials = await prisma.installationMaterial.findMany();
+    const materialsMap = new Map(allMaterials.map((m) => [m.id, m]));
+    res.json(hydrateInstallationModels([model], materialsMap)[0]);
   } catch (error) {
     console.error('Error al actualizar modelo de instalación:', error);
     res.status(500).json({ error: 'Error al actualizar modelo de instalación', details: error.message });
   }
 });
 
-router.delete('/installation-models/:id', verifyToken, requirePermission('canAccessInstallation'), async (req, res) => {
+router.delete('/installation-models/:id', verifyToken, requirePermission(INSTALL_MODELS_DELETE), async (req, res) => {
   try {
     const { id } = req.params;
     await prisma.modelMaterial.deleteMany({ where: { installationModelId: id } });
@@ -441,7 +544,7 @@ router.get('/showcase', async (req, res) => {
     }
 });
 
-router.post('/showcase', verifyToken, requirePermission('canAccessShowcase'), async (req, res) => {
+router.post('/showcase', verifyToken, requirePermission(SHOWCASE_CREATE), async (req, res) => {
     try {
         const data = req.body;
         const installation = await prisma.showcaseInstallation.create({
@@ -468,7 +571,7 @@ router.post('/showcase', verifyToken, requirePermission('canAccessShowcase'), as
     }
 });
 
-router.put('/showcase/:id', verifyToken, requirePermission('canAccessShowcase'), async (req, res) => {
+router.put('/showcase/:id', verifyToken, requirePermission(SHOWCASE_EDIT), async (req, res) => {
     try {
         const { id } = req.params;
         const data = req.body;
@@ -497,8 +600,7 @@ router.put('/showcase/:id', verifyToken, requirePermission('canAccessShowcase'),
     }
 });
 
-router.delete('/showcase/:id', verifyToken, requirePermission('canAccessShowcase'), async (req, res) => {
-    if (req.user.role !== 'ADMIN') return res.status(403).json({ error: 'Solo los administradores pueden eliminar puntos.' });
+router.delete('/showcase/:id', verifyToken, requirePermission(SHOWCASE_DELETE), async (req, res) => {
     try {
         await prisma.showcaseInstallation.delete({ where: { id: req.params.id } });
         res.json({ message: 'Instalación eliminada del mapa' });

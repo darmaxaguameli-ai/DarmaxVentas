@@ -1,6 +1,7 @@
 import { useState, useMemo, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { useGestion } from "./context/GestionContext";
+import { useAuth } from "../../context/AuthContext";
 import { 
     importInstallationMaterialsBulk, 
     fetchInstallationCategories, 
@@ -810,6 +811,10 @@ const ManageInstallationCategoriesModal = ({ isOpen, categories = [], materials 
 // Componente Principal: Inventario para Instalación (BD Separada)
 // ====================================================================
 const Inventario = () => {
+    const { can } = useAuth();
+    const canCreate = can('ingenieria.inventario', 'crear');
+    const canEdit = can('ingenieria.inventario', 'editar');
+    const canDelete = can('ingenieria.inventario', 'eliminar');
     const { state, addInstallationMaterial, updateInstallationMaterial, deleteInstallationMaterial, fetchManagementData } = useGestion();
     const { installationMaterials = [], loading } = state;
 
@@ -919,27 +924,33 @@ const Inventario = () => {
                         </p>
                     </div>
                     <div className="flex flex-wrap items-center gap-2.5 w-full xl:w-auto">
-                        <button 
-                            onClick={() => setIsCatModalOpen(true)} 
-                            className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-bold bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 border border-gray-200/80 dark:border-gray-700 shadow-xs hover:bg-gray-50 dark:hover:bg-gray-700/60 transition-colors"
-                        >
-                            <span className="material-symbols-outlined text-primary text-base">category</span>
-                            <span>Categorías</span>
-                        </button>
-                        <button 
-                            onClick={() => setIsImportModalOpen(true)} 
-                            className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-bold bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 border border-gray-200/80 dark:border-gray-700 shadow-xs hover:bg-gray-50 dark:hover:bg-gray-700/60 transition-colors"
-                        >
-                            <FaFileCode className="text-emerald-500 text-sm" /> 
-                            <span>Carga Masiva</span>
-                        </button>
-                        <button 
-                            onClick={() => { setMaterialToEdit(null); setIsModalOpen(true); }} 
-                            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-2xl text-xs sm:text-sm font-bold bg-primary hover:bg-primary-dark text-white shadow-md shadow-primary/25 transition-colors"
-                        >
-                            <FaPlus className="text-xs" /> 
-                            <span>Nuevo Material</span>
-                        </button>
+                        {(canCreate || canDelete) && (
+                            <button 
+                                onClick={() => setIsCatModalOpen(true)} 
+                                className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-bold bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 border border-gray-200/80 dark:border-gray-700 shadow-xs hover:bg-gray-50 dark:hover:bg-gray-700/60 transition-colors"
+                            >
+                                <span className="material-symbols-outlined text-primary text-base">category</span>
+                                <span>Categorías</span>
+                            </button>
+                        )}
+                        {canCreate && (
+                            <>
+                                <button 
+                                    onClick={() => setIsImportModalOpen(true)} 
+                                    className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-bold bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 border border-gray-200/80 dark:border-gray-700 shadow-xs hover:bg-gray-50 dark:hover:bg-gray-700/60 transition-colors"
+                                >
+                                    <FaFileCode className="text-emerald-500 text-sm" /> 
+                                    <span>Carga Masiva</span>
+                                </button>
+                                <button 
+                                    onClick={() => { setMaterialToEdit(null); setIsModalOpen(true); }} 
+                                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-2xl text-xs sm:text-sm font-bold bg-primary hover:bg-primary-dark text-white shadow-md shadow-primary/25 transition-colors"
+                                >
+                                    <FaPlus className="text-xs" /> 
+                                    <span>Nuevo Material</span>
+                                </button>
+                            </>
+                        )}
                     </div>
                 </div>
             </div>
@@ -1065,20 +1076,27 @@ const Inventario = () => {
                                         </td>
                                         <td className="px-6 py-4 text-right">
                                             <div className="flex gap-1.5 justify-end">
-                                                <button
-                                                    onClick={() => { setMaterialToEdit(item); setIsModalOpen(true); }}
-                                                    className="p-2 bg-gray-100 hover:bg-primary hover:text-white dark:bg-gray-700 text-gray-500 dark:text-gray-300 rounded-xl transition-colors"
-                                                    title="Editar material"
-                                                >
-                                                    <FaEdit size={12}/>
-                                                </button>
-                                                <button
-                                                    onClick={() => handleDelete(item.id, item.name)}
-                                                    className="p-2 bg-gray-100 hover:bg-red-500 hover:text-white dark:bg-gray-700 text-gray-500 dark:text-gray-300 rounded-xl transition-colors"
-                                                    title="Eliminar material"
-                                                >
-                                                    <FaTrash size={12}/>
-                                                </button>
+                                                {canEdit && (
+                                                    <button
+                                                        onClick={() => { setMaterialToEdit(item); setIsModalOpen(true); }}
+                                                        className="p-2 bg-gray-100 hover:bg-primary hover:text-white dark:bg-gray-700 text-gray-500 dark:text-gray-300 rounded-xl transition-colors"
+                                                        title="Editar material"
+                                                    >
+                                                        <FaEdit size={12}/>
+                                                    </button>
+                                                )}
+                                                {canDelete && (
+                                                    <button
+                                                        onClick={() => handleDelete(item.id, item.name)}
+                                                        className="p-2 bg-gray-100 hover:bg-red-500 hover:text-white dark:bg-gray-700 text-gray-500 dark:text-gray-300 rounded-xl transition-colors"
+                                                        title="Eliminar material"
+                                                    >
+                                                        <FaTrash size={12}/>
+                                                    </button>
+                                                )}
+                                                {!canEdit && !canDelete && (
+                                                    <span className="text-[10px] font-bold text-gray-400">Solo lectura</span>
+                                                )}
                                             </div>
                                         </td>
                                     </tr>

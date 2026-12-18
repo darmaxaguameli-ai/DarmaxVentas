@@ -2,15 +2,44 @@ const express = require('express');
 const router = express.Router();
 const prisma = require('../lib/prisma');
 const { verifyToken, requirePermission } = require('../middleware/auth');
+const { PERMISSIONS, allCrud } = require('../constants/permissions');
+
+const PLANNER_READ = [
+  ...allCrud('marketing.planner'),
+  PERMISSIONS.MARKETING.PLANNER_JEFE,
+  PERMISSIONS.MARKETING.PLANNER_COLABORADOR,
+];
+const PLANNER_CREATE = [
+  PERMISSIONS.MARKETING.PLANNER_CREAR,
+  PERMISSIONS.MARKETING.PLANNER_JEFE,
+  PERMISSIONS.MARKETING.PLANNER_COLABORADOR,
+];
+const PLANNER_EDIT = [
+  PERMISSIONS.MARKETING.PLANNER_EDITAR,
+  PERMISSIONS.MARKETING.PLANNER_JEFE,
+  PERMISSIONS.MARKETING.PLANNER_COLABORADOR,
+];
+const PLANNER_DELETE = [
+  PERMISSIONS.MARKETING.PLANNER_ELIMINAR,
+  PERMISSIONS.MARKETING.PLANNER_JEFE,
+];
+const BLOG_CREATE = [PERMISSIONS.CONTENIDO.BLOG_CREAR, PERMISSIONS.CONTENIDO.GUIAS_CREAR, PERMISSIONS.MARKETING.PLANNER_JEFE];
+const BLOG_EDIT = [PERMISSIONS.CONTENIDO.BLOG_EDITAR, PERMISSIONS.CONTENIDO.GUIAS_EDITAR, PERMISSIONS.MARKETING.PLANNER_JEFE];
+const BLOG_DELETE = [PERMISSIONS.CONTENIDO.BLOG_ELIMINAR, PERMISSIONS.CONTENIDO.GUIAS_ELIMINAR, PERMISSIONS.MARKETING.PLANNER_JEFE];
+const LEADS_PERMS = [
+  ...allCrud('finanzas.prospeccion'),
+  ...allCrud('finanzas.crm'),
+  ...allCrud('ingenieria.mapa'),
+];
 
 // --- MARKETING POSTS ---
-router.get('/marketing', verifyToken, requirePermission('canAccessMarketing'), async (req, res) => {
+router.get('/marketing', verifyToken, requirePermission(PLANNER_READ), async (req, res) => {
   try {
     const user = req.fullUser;
-    const isAdmin = user.role === 'ADMIN' || (user.roles && user.roles.some(r => r.name.toUpperCase() === 'ADMIN'));
+    const isJefeOrAdmin = req.isAdmin || req.hasPermission(PERMISSIONS.MARKETING.PLANNER_JEFE);
     
-    // Si es ADMIN ve todo, si no, solo lo propio
-    const where = isAdmin ? {} : { creadorId: user.id };
+    // Si es ADMIN o Jefe de Marketing ve todo, si no, solo lo propio
+    const where = isJefeOrAdmin ? {} : { creadorId: user.id };
     
     const posts = await prisma.marketingPost.findMany({ 
       where, 
@@ -24,7 +53,7 @@ router.get('/marketing', verifyToken, requirePermission('canAccessMarketing'), a
   }
 });
 
-router.post('/marketing', verifyToken, requirePermission('canAccessMarketing'), async (req, res) => {
+router.post('/marketing', verifyToken, requirePermission(PLANNER_CREATE), async (req, res) => {
   try {
     const { titulo, descripcion, url, fechaEntrega, status, plataforma } = req.body;
     const post = await prisma.marketingPost.create({
@@ -44,7 +73,7 @@ router.post('/marketing', verifyToken, requirePermission('canAccessMarketing'), 
   }
 });
 
-router.put('/marketing/:id', verifyToken, requirePermission('canAccessMarketing'), async (req, res) => {
+router.put('/marketing/:id', verifyToken, requirePermission(PLANNER_EDIT), async (req, res) => {
   try {
     const { id } = req.params;
     const user = req.fullUser;
@@ -54,7 +83,7 @@ router.put('/marketing/:id', verifyToken, requirePermission('canAccessMarketing'
     if (!existingPost) return res.status(404).json({ error: 'Actividad no encontrada' });
 
     // Lógica de Permisos para Edición (Consistente con GET)
-    const isAdmin = user.role === 'ADMIN' || (user.roles && user.roles.some(r => r.name.toUpperCase() === 'ADMIN'));
+    const isAdmin = req.isAdmin || req.hasPermission(PERMISSIONS.MARKETING.PLANNER_JEFE);
     const updateData = {};
 
     if (isAdmin) {
@@ -107,13 +136,12 @@ router.put('/marketing/:id', verifyToken, requirePermission('canAccessMarketing'
   }
 });
 
-router.delete('/marketing/:id', verifyToken, requirePermission('canAccessMarketing'), async (req, res) => {
+router.delete('/marketing/:id', verifyToken, requirePermission(PLANNER_DELETE), async (req, res) => {
   try {
-    const user = req.fullUser;
-    const isAdmin = user.role === 'ADMIN' || (user.roles && user.roles.some(r => r.name.toUpperCase() === 'ADMIN'));
+    const canDelete = req.isAdmin || req.hasPermission([PERMISSIONS.MARKETING.PLANNER_ELIMINAR, PERMISSIONS.MARKETING.PLANNER_JEFE]);
     
-    if (!isAdmin) {
-        return res.status(403).json({ error: 'Solo los administradores pueden eliminar actividades.' });
+    if (!canDelete) {
+        return res.status(403).json({ error: 'No tienes permiso para eliminar actividades.' });
     }
     await prisma.marketingPost.delete({ where: { id: req.params.id } });
     res.status(204).send();
@@ -124,7 +152,7 @@ router.delete('/marketing/:id', verifyToken, requirePermission('canAccessMarketi
 });
 
 // --- SOCIAL MEDIA METRICS ---
-router.get('/marketing/metrics', verifyToken, requirePermission('canAccessMarketing'), async (req, res) => {
+router.get('/marketing/metrics', verifyToken, requirePermission(PLANNER_READ), async (req, res) => {
   try {
     const metrics = await prisma.socialMediaMetric.findMany({
       orderBy: { fecha: 'desc' },
@@ -136,7 +164,7 @@ router.get('/marketing/metrics', verifyToken, requirePermission('canAccessMarket
   }
 });
 
-router.post('/marketing/metrics', verifyToken, requirePermission('canAccessMarketing'), async (req, res) => {
+router.post('/marketing/metrics', verifyToken, requirePermission(PLANNER_CREATE), async (req, res) => {
   try {
     const { plataforma, seguidores, fecha } = req.body;
     const targetDate = fecha ? new Date(fecha) : new Date();
@@ -163,7 +191,7 @@ router.post('/marketing/metrics', verifyToken, requirePermission('canAccessMarke
 });
 
 // --- LEADS ---
-router.get('/leads', verifyToken, requirePermission('canAccessLeads'), async (req, res) => {
+router.get('/leads', verifyToken, requirePermission(LEADS_PERMS), async (req, res) => {
   try {
     const { id, role } = req.user;
     const where = role !== 'ADMIN' ? { vendedorId: id } : {};
@@ -207,7 +235,7 @@ const sanitizeBlogAuthor = (rawAuthor) => {
   return str || 'Darmax';
 };
 
-router.post('/blog', verifyToken, requirePermission('canAccessMarketing'), async (req, res) => {
+router.post('/blog', verifyToken, requirePermission(BLOG_CREATE), async (req, res) => {
   try {
     const { title, excerpt, content, blocks, image, videoUrl, category, tags, published, author, target } = req.body;
     
@@ -244,7 +272,7 @@ router.post('/blog', verifyToken, requirePermission('canAccessMarketing'), async
   }
 });
 
-router.put('/blog/:id', verifyToken, requirePermission('canAccessMarketing'), async (req, res) => {
+router.put('/blog/:id', verifyToken, requirePermission(BLOG_EDIT), async (req, res) => {
   try {
     const { id } = req.params;
     const data = req.body;
@@ -274,7 +302,7 @@ router.put('/blog/:id', verifyToken, requirePermission('canAccessMarketing'), as
   }
 });
 
-router.delete('/blog/:id', verifyToken, requirePermission('canAccessMarketing'), async (req, res) => {
+router.delete('/blog/:id', verifyToken, requirePermission(BLOG_DELETE), async (req, res) => {
   try {
     await prisma.blogPost.delete({ where: { id: req.params.id } });
     res.status(204).send();

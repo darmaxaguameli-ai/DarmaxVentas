@@ -24,6 +24,7 @@ import RepartidorDashboard from "./pages/sistemasDeVentas/Repartidor/RepartidorD
 import ProtectedRoute from "./components/ProtectedRoute.jsx";
 import AdminProtectedRoute from "./components/AdminProtectedRoute.jsx";
 import GestionRouteGuard from "./components/GestionRouteGuard.jsx";
+import { PERMISSIONS, allCrud } from "./constants/permissions.js";
 
 // Gestión
 import { GestionProvider } from "./pages/Gestion/context/GestionContext.jsx";
@@ -173,8 +174,8 @@ function App() {
 
         {/* Sistema de Ventas */}
         <Route path="/ventas/productos" element={<ProductGrid />} />
-        <Route path="/ventas/mostrador" element={<ProtectedRoute permission="canAccessPOS"><VentaMostrador /></ProtectedRoute>} />
-        <Route path="/repartidor/dashboard" element={<ProtectedRoute permission="canAccessDelivery"><RepartidorDashboard /></ProtectedRoute>} />
+        <Route path="/ventas/mostrador" element={<ProtectedRoute permission={PERMISSIONS.ENTORNOS.POS}><VentaMostrador /></ProtectedRoute>} />
+        <Route path="/repartidor/dashboard" element={<ProtectedRoute permission={PERMISSIONS.ENTORNOS.REPARTIDOR}><RepartidorDashboard /></ProtectedRoute>} />
 
         {/* Gestión */}
         <Route
@@ -188,33 +189,33 @@ function App() {
           }
         >
           <Route index element={<Resumen />} />
-          <Route path="inventario" element={<GestionRouteGuard permission={["acceso.inventarioparainstalacion", "acceso.inventarioglobal", "canAccessInventory"]}><Inventario /></GestionRouteGuard>} />
-          <Route path="ingresos" element={<GestionRouteGuard permission={["acceso.tesoreriaingresos", "canAccessFinances"]}><Ingresos /></GestionRouteGuard>} />
-          <Route path="gastos" element={<GestionRouteGuard permission={["acceso.comprasxcp", "canAccessFinances"]}><Gastos /></GestionRouteGuard>} />
-          <Route path="usuarios" element={<GestionRouteGuard permission={["acceso.directorio", "canAccessRH"]}><Usuarios /></GestionRouteGuard>} />
-          <Route path="empleados" element={<GestionRouteGuard permission={["acceso.rrhhynominas", "canAccessRH"]}><Empleados /></GestionRouteGuard>} />
-          <Route path="recursos-humanos" element={<GestionRouteGuard permission={["acceso.rrhhynominas", "canAccessRH"]}><RecursosHumanos /></GestionRouteGuard>} />
-          <Route path="recursos-humanos/:id" element={<GestionRouteGuard permission={["acceso.rrhhynominas", "canAccessRH"]}><EmpleadoDetalle /></GestionRouteGuard>} />
-          <Route path="roles" element={<GestionRouteGuard permission={["acceso.permisosyroles", "acceso.rolesypermisos", "canManageSistemas"]}><Roles /></GestionRouteGuard>} />
-          <Route path="prospeccion" element={<GestionRouteGuard permission={["acceso.prospeccionleads", "canAccessLeads"]}><Leads /></GestionRouteGuard>} />
-          <Route path="mantenimientos" element={<GestionRouteGuard permission={["acceso.prospeccionleads", "canAccessLeads"]}><Leads defaultTab="MANTENIMIENTO" /></GestionRouteGuard>} />
-          <Route path="marketing" element={<GestionRouteGuard permission={["acceso.plannerdigital", "plannerdigital.jefe", "plannerdigital.colaborador", "acceso.plannerdigital.jefe", "acceso.plannerdigital.colaborador"]}><Marketing /></GestionRouteGuard>} />
-          <Route path="sistemas" element={<GestionRouteGuard permission={["acceso.proyectosactividades", "proyectosactividades.jefe", "proyectosactividades.colaborador", "acceso.proyectosactividades.jefe", "acceso.proyectosactividades.colaborador"]}><Sistemas /></GestionRouteGuard>} />
-          <Route path="promociones" element={<GestionRouteGuard permission={["acceso.promociones"]}><Promociones /></GestionRouteGuard>} />
-          <Route path="blog" element={<GestionRouteGuard permission={["acceso.editorblog"]}><Blog /></GestionRouteGuard>} />
-          <Route path="guias" element={<GestionRouteGuard permission={["acceso.centrodeguias"]}><Guides /></GestionRouteGuard>} />
-          <Route path="legal" element={<GestionRouteGuard permission={["acceso.arealegal", "canAccessLegal"]}><Legal /></GestionRouteGuard>} />
-          <Route path="instalacion" element={<GestionRouteGuard permission={["acceso.controlinstalacion", "canAccessInstallation"]}><Instalacion /></GestionRouteGuard>} />
-          <Route path="mapa-instalaciones" element={<GestionRouteGuard permission={["acceso.mapainstalaciones", "canAccessShowcase"]}><ShowcaseMap /></GestionRouteGuard>} />
-          <Route path="contabilidad" element={<GestionRouteGuard permission={["acceso.contabilidaderp", "canAccessAccounting"]}><Contabilidad /></GestionRouteGuard>} />
-          <Route path="vending" element={<GestionRouteGuard permission={["acceso.cortesvending", "canAccessVending"]}><Vending /></GestionRouteGuard>} />
-          <Route path="compras" element={<GestionRouteGuard permission={["acceso.comprasxcp"]}><Compras /></GestionRouteGuard>} />
-          <Route path="fiscal" element={<GestionRouteGuard permission={["acceso.facturacioncfdi"]}><Fiscal /></GestionRouteGuard>} />
-          <Route path="crm" element={<GestionRouteGuard permission={["acceso.crmycobranza"]}><CRM /></GestionRouteGuard>} />
-          <Route path="documentos" element={<GestionRouteGuard permission={["acceso.gestiondocumental"]}><GestionDocumental /></GestionRouteGuard>} />
-          <Route path="configuracion" element={<GestionRouteGuard permission={["acceso.configuracionbase", "canAccessConfig", "acceso.configuracion.fondo", "acceso.articulosventa"]}><Configuracion /></GestionRouteGuard>} />
-          <Route path="cotizador" element={<GestionRouteGuard permission={["acceso.cotizadordarmax", "canAccessQuotes"]}><DarmaxQuote /></GestionRouteGuard>} />
-          <Route path="cotizador-distribuidores" element={<GestionRouteGuard permission={["acceso.cotizadordistribuidor", "canAccessDistributorQuotes"]}><CotizadorDistribuidoresPage /></GestionRouteGuard>} />
+          <Route path="inventario" element={<GestionRouteGuard permission={allCrud('ingenieria.inventario')}><Inventario /></GestionRouteGuard>} />
+          <Route path="ingresos" element={<GestionRouteGuard permission={allCrud('finanzas.tesoreria')}><Ingresos /></GestionRouteGuard>} />
+          <Route path="gastos" element={<GestionRouteGuard permission={[...allCrud('finanzas.compras'), ...allCrud('finanzas.tesoreria')]}><Gastos /></GestionRouteGuard>} />
+          <Route path="usuarios" element={<GestionRouteGuard permission={[...allCrud('administracion.directorio'), ...allCrud('administracion.rrhh')]}><Usuarios /></GestionRouteGuard>} />
+          <Route path="empleados" element={<GestionRouteGuard permission={allCrud('administracion.rrhh')}><Empleados /></GestionRouteGuard>} />
+          <Route path="recursos-humanos" element={<GestionRouteGuard permission={allCrud('administracion.rrhh')}><RecursosHumanos /></GestionRouteGuard>} />
+          <Route path="recursos-humanos/:id" element={<GestionRouteGuard permission={allCrud('administracion.rrhh')}><EmpleadoDetalle /></GestionRouteGuard>} />
+          <Route path="roles" element={<GestionRouteGuard permission={allCrud('sistemas.roles')}><Roles /></GestionRouteGuard>} />
+          <Route path="prospeccion" element={<GestionRouteGuard permission={allCrud('finanzas.prospeccion')}><Leads /></GestionRouteGuard>} />
+          <Route path="mantenimientos" element={<GestionRouteGuard permission={allCrud('finanzas.prospeccion')}><Leads defaultTab="MANTENIMIENTO" /></GestionRouteGuard>} />
+          <Route path="marketing" element={<GestionRouteGuard permission={[...allCrud('marketing.planner'), PERMISSIONS.MARKETING.PLANNER_JEFE, PERMISSIONS.MARKETING.PLANNER_COLABORADOR]}><Marketing /></GestionRouteGuard>} />
+          <Route path="sistemas" element={<GestionRouteGuard permission={[...allCrud('sistemas.proyectos'), PERMISSIONS.SISTEMAS.PROYECTOS_JEFE, PERMISSIONS.SISTEMAS.PROYECTOS_COLABORADOR]}><Sistemas /></GestionRouteGuard>} />
+          <Route path="promociones" element={<GestionRouteGuard permission={allCrud('marketing.promociones')}><Promociones /></GestionRouteGuard>} />
+          <Route path="blog" element={<GestionRouteGuard permission={allCrud('contenido.blog')}><Blog /></GestionRouteGuard>} />
+          <Route path="guias" element={<GestionRouteGuard permission={allCrud('contenido.guias')}><Guides /></GestionRouteGuard>} />
+          <Route path="legal" element={<GestionRouteGuard permission={allCrud('legal.area')}><Legal /></GestionRouteGuard>} />
+          <Route path="instalacion" element={<GestionRouteGuard permission={allCrud('ingenieria.instalacion')}><Instalacion /></GestionRouteGuard>} />
+          <Route path="mapa-instalaciones" element={<GestionRouteGuard permission={allCrud('ingenieria.mapa')}><ShowcaseMap /></GestionRouteGuard>} />
+          <Route path="contabilidad" element={<GestionRouteGuard permission={allCrud('finanzas.contabilidad')}><Contabilidad /></GestionRouteGuard>} />
+          <Route path="vending" element={<GestionRouteGuard permission={allCrud('operaciones.vending')}><Vending /></GestionRouteGuard>} />
+          <Route path="compras" element={<GestionRouteGuard permission={allCrud('finanzas.compras')}><Compras /></GestionRouteGuard>} />
+          <Route path="fiscal" element={<GestionRouteGuard permission={allCrud('finanzas.fiscal')}><Fiscal /></GestionRouteGuard>} />
+          <Route path="crm" element={<GestionRouteGuard permission={allCrud('finanzas.crm')}><CRM /></GestionRouteGuard>} />
+          <Route path="documentos" element={<GestionRouteGuard permission={allCrud('legal.documentos')}><GestionDocumental /></GestionRouteGuard>} />
+          <Route path="configuracion" element={<GestionRouteGuard permission={[...allCrud('administracion.configuracion'), PERMISSIONS.ADMINISTRACION.CONFIGURACION_FONDO, ...allCrud('administracion.articulosventa')]}><Configuracion /></GestionRouteGuard>} />
+          <Route path="cotizador" element={<GestionRouteGuard permission={allCrud('cotizadores.clientes')}><DarmaxQuote /></GestionRouteGuard>} />
+          <Route path="cotizador-distribuidores" element={<GestionRouteGuard permission={allCrud('cotizadores.distribucion')}><CotizadorDistribuidoresPage /></GestionRouteGuard>} />
         </Route>
 
         {/* Cliente – flujo de pedidos */}

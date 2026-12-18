@@ -2,6 +2,8 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useGestion } from './context/GestionContext';
 import { useAuth } from '../../context/AuthContext';
+import { PERMISSIONS } from '../../constants/permissions';
+import { fetchInstallationMaterials } from '../../api/apiClient';
 import { 
     FaTools, FaPlus, FaTrash, FaEdit, FaEye, FaSearch, 
     FaBoxOpen, FaLayerGroup, FaTimes, FaSave, FaClipboardList,
@@ -88,17 +90,22 @@ const InstallationModelModal = ({ isOpen, onClose, modelToEdit, onSave, inventor
     });
 
     const [materials, setMaterials] = useState(() => {
-        return (modelToEdit?.materials || []).map(m => ({
-            id: m.materialId || m.productId || m.id,
-            materialId: m.materialId || m.productId || m.id,
-            productId: m.productId || m.materialId || m.id,
-            name: m.material?.name || m.product?.name || m.name || 'Componente',
-            quantity: m.quantity || 1,
-            unit: m.unit || m.material?.unit || 'Pza'
-        }));
+        return (modelToEdit?.materials || []).map(m => {
+            const resolvedMatId = m.materialId || m.material?.id || null;
+            const resolvedProdId = resolvedMatId ? null : (m.productId || m.product?.id || null);
+            return {
+                id: resolvedMatId || resolvedProdId || m.id,
+                materialId: resolvedMatId,
+                productId: resolvedProdId,
+                name: m.material?.name || m.product?.name || m.name || 'Componente',
+                quantity: m.quantity || 1,
+                unit: m.unit || m.material?.unit || 'Pza'
+            };
+        });
     });
 
     const [searchQuery, setSearchQuery] = useState('');
+    const [isMaterialDropdownOpen, setIsMaterialDropdownOpen] = useState(false);
     const [moduleSearch, setModuleSearch] = useState('');
 
     useEffect(() => {
@@ -114,14 +121,18 @@ const InstallationModelModal = ({ isOpen, onClose, modelToEdit, onSave, inventor
                     materialCount: m.module?.materials?.length || foundMod?.materials?.length || 0
                 };
             }));
-            setMaterials((modelToEdit.materials || []).map(m => ({
-                id: m.materialId || m.productId || m.id,
-                materialId: m.materialId || m.productId || m.id,
-                productId: m.productId || m.materialId || m.id,
-                name: m.material?.name || m.product?.name || m.name || 'Componente',
-                quantity: m.quantity || 1,
-                unit: m.unit || m.material?.unit || 'Pza'
-            })));
+            setMaterials((modelToEdit.materials || []).map(m => {
+                const resolvedMatId = m.materialId || m.material?.id || null;
+                const resolvedProdId = resolvedMatId ? null : (m.productId || m.product?.id || null);
+                return {
+                    id: resolvedMatId || resolvedProdId || m.id,
+                    materialId: resolvedMatId,
+                    productId: resolvedProdId,
+                    name: m.material?.name || m.product?.name || m.name || 'Componente',
+                    quantity: m.quantity || 1,
+                    unit: m.unit || m.material?.unit || 'Pza'
+                };
+            }));
         } else {
             setName('');
             setDescription('');
@@ -129,6 +140,8 @@ const InstallationModelModal = ({ isOpen, onClose, modelToEdit, onSave, inventor
             setSelectedModules([]);
             setMaterials([]);
         }
+        setSearchQuery('');
+        setIsMaterialDropdownOpen(false);
         setIsSaving(false);
     }, [modelToEdit, isOpen, allModels]);
 
@@ -138,13 +151,19 @@ const InstallationModelModal = ({ isOpen, onClose, modelToEdit, onSave, inventor
     );
 
     const filteredInventory = useMemo(() => {
-        if (!searchQuery?.trim()) return [];
-        const cleanQuery = searchQuery.toLowerCase().trim();
-        return (inventory || []).filter(p => 
-            (p?.name || '').toLowerCase().includes(cleanQuery) &&
-            !materials.some(m => (m.materialId || m.productId || m.id) === p.id)
-        ).slice(0, 8);
-    }, [inventory, searchQuery, materials]);
+        const cleanQuery = (searchQuery || '').toLowerCase().trim();
+        const available = (inventory || []).filter(p =>
+            p?.id && !materials.some(m => (m.materialId || m.productId || m.id) === p.id)
+        );
+        if (!cleanQuery) {
+            return isMaterialDropdownOpen ? available.slice(0, 15) : [];
+        }
+        return available.filter(p =>
+            (p?.name || '').toLowerCase().includes(cleanQuery) ||
+            (p?.code || '').toLowerCase().includes(cleanQuery) ||
+            (p?.category || '').toLowerCase().includes(cleanQuery)
+        ).slice(0, 15);
+    }, [inventory, searchQuery, isMaterialDropdownOpen, materials]);
 
     const availableModules = useMemo(() => {
         const cleanQuery = (moduleSearch || '').toLowerCase().trim();
@@ -163,13 +182,14 @@ const InstallationModelModal = ({ isOpen, onClose, modelToEdit, onSave, inventor
             { 
                 id: item.id,
                 materialId: item.id, 
-                productId: item.id, 
+                productId: null, 
                 name: item.name || 'Componente', 
                 quantity: 1, 
                 unit: item.unit || 'Pza' 
             }
         ]);
         setSearchQuery('');
+        setIsMaterialDropdownOpen(false);
     };
 
     const addModule = (mod) => {
@@ -223,12 +243,12 @@ const InstallationModelModal = ({ isOpen, onClose, modelToEdit, onSave, inventor
                 description: description.trim(), 
                 isModule, 
                 materials: materials.map(m => ({
-                    materialId: m.materialId || m.productId || m.id,
-                    productId: m.productId || m.materialId || m.id,
+                    materialId: m.materialId || null,
+                    productId: m.materialId ? null : (m.productId || null),
                     quantity: parseFloat(m.quantity) || 1,
                     unit: m.unit || 'Pza'
                 })), 
-                moduleIds: selectedModules.map(m => m.id) 
+                moduleIds: Array.from(new Set(selectedModules.map(m => m.id))) 
             });
             onClose();
         } catch (err) {
@@ -324,23 +344,33 @@ const InstallationModelModal = ({ isOpen, onClose, modelToEdit, onSave, inventor
                             )}
 
                             <div className="space-y-4">
-                                <h4 className="text-[11px] font-black text-emerald-600 uppercase tracking-widest flex items-center gap-2 italic"><FaBoxOpen /> Lista de Materiales</h4>
+                                <div className="flex items-center justify-between gap-2">
+                                    <h4 className="text-[11px] font-black text-emerald-600 uppercase tracking-widest flex items-center gap-2 italic"><FaBoxOpen /> Lista de Materiales</h4>
+                                    <span className="text-[10px] font-bold text-gray-400">
+                                        {inventory.length} materiales disponibles en inventario
+                                    </span>
+                                </div>
                                 <div className="relative">
                                     <FaSearch className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-300" />
                                     <input 
                                         type="text" 
-                                        placeholder="Añadir componente del inventario de instalación..." 
+                                        placeholder="Buscar por nombre, código o categoría en Inventario para Instalación..." 
                                         className="w-full pl-11 pr-4 py-3 bg-gray-50 dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-2xl outline-none focus:ring-2 focus:ring-primary/20 text-xs font-bold text-gray-900 dark:text-white transition-colors" 
                                         value={searchQuery} 
-                                        onChange={(e) => setSearchQuery(e.target.value)} 
+                                        onFocus={() => setIsMaterialDropdownOpen(true)}
+                                        onBlur={() => setTimeout(() => setIsMaterialDropdownOpen(false), 180)}
+                                        onChange={(e) => {
+                                            setSearchQuery(e.target.value);
+                                            setIsMaterialDropdownOpen(true);
+                                        }} 
                                     />
                                     {filteredInventory.length > 0 && (
                                         <div className="absolute top-full left-0 right-0 z-20 mt-1 bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 rounded-2xl shadow-2xl overflow-hidden max-h-60 overflow-y-auto">
                                             {filteredInventory.map(p => (
-                                                <button key={p.id} type="button" onClick={() => addMaterial(p)} className="w-full text-left px-5 py-3 hover:bg-gray-50 dark:hover:bg-gray-700 flex justify-between items-center transition-colors">
+                                                <button key={p.id} type="button" onMouseDown={(e) => { e.preventDefault(); addMaterial(p); }} className="w-full text-left px-5 py-3 hover:bg-gray-50 dark:hover:bg-gray-700 flex justify-between items-center transition-colors">
                                                     <div>
                                                         <span className="text-xs font-bold uppercase block text-gray-900 dark:text-white">{p.name}</span>
-                                                        <span className="text-[9px] text-gray-400 font-medium">{p.category || 'General'} • Existencia: {p.stock || 0} {p.unit || 'Pza'}</span>
+                                                        <span className="text-[9px] text-gray-400 font-medium">{p.code ? `${p.code} • ` : ''}{p.category || 'General'} • Existencia: {p.stock || 0} {p.unit || 'Pza'}</span>
                                                     </div>
                                                     <span className="px-2.5 py-1 bg-primary/10 text-primary text-[10px] font-bold rounded-lg flex items-center gap-1">
                                                         <FaPlus size={8} /> Agregar
@@ -590,14 +620,30 @@ const ModelDetailsModal = ({ isOpen, onClose, model }) => {
 // ====================================================================
 
 const Instalacion = () => {
-    const { user } = useAuth();
+    const { isAdmin, hasPermission } = useAuth();
     const { state, addInstallationModel, updateInstallationModel, deleteInstallationModel } = useGestion();
     const { installationModels, installationMaterials = [], loading: contextLoading } = state;
+    const [freshMaterials, setFreshMaterials] = useState([]);
+
+    // Asegurar sincronización en vivo con el Inventario para Instalación (Inventario.jsx)
+    useEffect(() => {
+        let cancelled = false;
+        fetchInstallationMaterials()
+            .then((items) => {
+                if (!cancelled && Array.isArray(items)) {
+                    setFreshMaterials(items);
+                }
+            })
+            .catch((err) => {
+                console.warn('No se pudieron refrescar materiales de instalación:', err?.message || err);
+            });
+        return () => { cancelled = true; };
+    }, [installationMaterials.length]);
     
     // Conectar exclusivamente con el inventario de materiales técnicos de instalación
     const availableMaterials = useMemo(() => {
-        return installationMaterials || [];
-    }, [installationMaterials]);
+        return freshMaterials.length > 0 ? freshMaterials : (installationMaterials || []);
+    }, [freshMaterials, installationMaterials]);
 
     const [isFormModalOpen, setIsFormModalOpen] = useState(false);
     const [isViewModalOpen, setIsViewModalOpen] = useState(false);
@@ -605,7 +651,9 @@ const Instalacion = () => {
     const [searchTerm, setSearchTerm] = useState('');
     const [activeTab, setActiveTab] = useState('MODELS'); 
 
-    const isAdmin = user?.roles?.some(r => r.name === 'ADMIN') || user?.role === 'ADMIN';
+    const canCreate = isAdmin || hasPermission(PERMISSIONS.INGENIERIA.INSTALACION_CREAR);
+    const canEdit = isAdmin || hasPermission(PERMISSIONS.INGENIERIA.INSTALACION_EDITAR);
+    const canDelete = isAdmin || hasPermission(PERMISSIONS.INGENIERIA.INSTALACION_ELIMINAR);
 
     const handleSaveModel = async (data) => {
         try {
@@ -672,7 +720,7 @@ const Instalacion = () => {
                             Diseño estructural, modelos modulares y listas de materiales
                         </p>
                     </div>
-                    {isAdmin && (
+                    {canCreate && (
                         <div className="flex items-center gap-2.5 w-full xl:w-auto">
                             <button 
                                 onClick={() => { setSelectedModel(null); setIsFormModalOpen(true); }}
@@ -726,11 +774,11 @@ const Instalacion = () => {
                                     {activeTab === 'MODELS' ? <FaLayerGroup size={24} /> : <FaCube size={24} />}
                                 </div>
                                 <div className="flex gap-2">
-                                    {isAdmin && (
-                                        <>
-                                            <button onClick={() => { setSelectedModel(model); setIsFormModalOpen(true); }} className="p-3 bg-gray-50 dark:bg-gray-700 text-gray-400 hover:text-blue-500 rounded-xl transition-colors"><FaEdit size={14}/></button>
-                                            <button onClick={() => handleDelete(model.id, model.name)} className="p-3 bg-gray-50 dark:bg-gray-700 text-gray-400 hover:text-red-500 rounded-xl transition-colors"><FaTrash size={14}/></button>
-                                        </>
+                                    {canEdit && (
+                                        <button onClick={() => { setSelectedModel(model); setIsFormModalOpen(true); }} className="p-3 bg-gray-50 dark:bg-gray-700 text-gray-400 hover:text-blue-500 rounded-xl transition-colors" title="Editar diseño"><FaEdit size={14}/></button>
+                                    )}
+                                    {canDelete && (
+                                        <button onClick={() => handleDelete(model.id, model.name)} className="p-3 bg-gray-50 dark:bg-gray-700 text-gray-400 hover:text-red-500 rounded-xl transition-colors" title="Eliminar diseño"><FaTrash size={14}/></button>
                                     )}
                                 </div>
                             </div>

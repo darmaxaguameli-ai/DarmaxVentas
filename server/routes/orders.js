@@ -2,10 +2,18 @@ const express = require('express');
 const router = express.Router();
 const prisma = require('../lib/prisma');
 const { verifyToken, checkDemoRole, requirePermission } = require('../middleware/auth');
+const { PERMISSIONS } = require('../constants/permissions');
+
+const ORDERS_PERMS = [
+  PERMISSIONS.ENTORNOS.PEDIDOS,
+  PERMISSIONS.ENTORNOS.POS,
+  PERMISSIONS.ENTORNOS.REPARTIDOR,
+  PERMISSIONS.RESUMEN.ACCESO,
+];
 const { contabilizarVentaPOS, findEmpresaByStore } = require('../utils/accountingAutomations');
 
 // GET all orders (restricted to staff)
-router.get('/pedidos', verifyToken, requirePermission('canAccessOrders'), async (req, res) => {
+router.get('/pedidos', verifyToken, requirePermission(ORDERS_PERMS), async (req, res) => {
   try {
     const { role } = req.user;
     const user = req.fullUser;
@@ -271,7 +279,7 @@ router.put('/pedidos/:id', verifyToken, async (req, res) => {
   
   // BOLA: Verificar si es staff o el dueño del pedido
   const user = req.fullUser;
-  const isStaff = user.role === 'ADMIN' || user.roles.some(r => r.canAccessPOS || r.canAccessDelivery || r.canAccessOrders);
+  const isStaff = req.isAdmin || req.hasPermission(ORDERS_PERMS);
   
   if (!status) return res.status(400).json({ error: 'El estado es requerido.' });
   

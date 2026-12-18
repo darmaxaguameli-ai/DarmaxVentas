@@ -6,6 +6,7 @@ import React, {
   useEffect,
 } from "react";
 import { useAuth } from "../../../context/AuthContext";
+import { PERMISSIONS } from "../../../constants/permissions";
 import Swal from 'sweetalert2';
 import {
   // Product
@@ -136,28 +137,107 @@ const gestionReducer = (state, action) => {
 
 export const GestionProvider = ({ children }) => {
   const [state, dispatch] = useReducer(gestionReducer, initialState);
-  const { isAuthenticated, loading: authLoading } = useAuth();
+  const { isAuthenticated, loading: authLoading, hasPermission } = useAuth();
 
   const fetchManagementData = useCallback(async () => {
     if (!isAuthenticated) return;
 
     dispatch({ type: "SET_LOADING", payload: true });
+
+    // Helper tolerante a fallos: un 403 en un módulo ajeno NUNCA debe romper la carga del resto
+    const safeFetch = (fn, allowed = true, fallback = []) => {
+      if (!allowed) return Promise.resolve(fallback);
+      return fn().catch((err) => {
+        console.warn("[GestionContext] Omitiendo carga no autorizada o fallida:", err?.message || err);
+        return fallback;
+      });
+    };
+
+    const canFetchUsers = hasPermission([
+      PERMISSIONS.RESUMEN.ACCESO,
+      PERMISSIONS.ADMINISTRACION.DIRECTORIO,
+      PERMISSIONS.ADMINISTRACION.RRHH,
+      PERMISSIONS.SISTEMAS.ACCESO,
+      PERMISSIONS.SISTEMAS.ROLES,
+      PERMISSIONS.SISTEMAS.PROYECTOS,
+      PERMISSIONS.SISTEMAS.PROYECTOS_JEFE,
+      PERMISSIONS.SISTEMAS.PROYECTOS_COLABORADOR,
+      PERMISSIONS.MARKETING.PLANNER,
+      PERMISSIONS.MARKETING.PLANNER_JEFE,
+      PERMISSIONS.MARKETING.PLANNER_COLABORADOR,
+      PERMISSIONS.CONTENIDO.BLOG,
+    ]);
+
+    const canFetchFinances = hasPermission([
+      PERMISSIONS.RESUMEN.ACCESO,
+      PERMISSIONS.FINANZAS.TESORERIA,
+      PERMISSIONS.FINANZAS.COMPRAS,
+      PERMISSIONS.FINANZAS.CONTABILIDAD,
+    ]);
+
+    const canFetchInstallationModels = hasPermission([
+      PERMISSIONS.INGENIERIA.INSTALACION,
+      PERMISSIONS.INGENIERIA.INVENTARIO,
+      PERMISSIONS.COTIZADORES.CLIENTES,
+      PERMISSIONS.COTIZADORES.DISTRIBUCION,
+    ]);
+
     try {
       const [
-        inventory, installationMaterials, users, roles, income, expenses,
-        waterTypes, servicePrices, jugBrands, empleados, franchises, stores, installationModels, clients
+        inventory,
+        installationMaterials,
+        users,
+        roles,
+        income,
+        expenses,
+        waterTypes,
+        servicePrices,
+        jugBrands,
+        empleados,
+        franchises,
+        stores,
+        installationModels,
+        clients,
       ] = await Promise.all([
-        apiFetchProducts(), apiFetchInstallationMaterials(), apiFetchUsers(), apiFetchRoles(), apiFetchIncomes(), apiFetchExpenses(),
-        apiFetchWaterTypes(), apiFetchServicePrices(), apiFetchJugBrands(), apiFetchEmpleados(), apiFetchFranchises(), apiFetchStores(), apiFetchInstallationModels(), apiFetchClients()
+        safeFetch(apiFetchProducts, true),
+        safeFetch(apiFetchInstallationMaterials, true),
+        safeFetch(apiFetchUsers, canFetchUsers),
+        safeFetch(apiFetchRoles, true),
+        safeFetch(apiFetchIncomes, canFetchFinances),
+        safeFetch(apiFetchExpenses, canFetchFinances),
+        safeFetch(apiFetchWaterTypes, true),
+        safeFetch(apiFetchServicePrices, true),
+        safeFetch(apiFetchJugBrands, true),
+        safeFetch(apiFetchEmpleados, true),
+        safeFetch(apiFetchFranchises, true),
+        safeFetch(apiFetchStores, true),
+        safeFetch(apiFetchInstallationModels, canFetchInstallationModels),
+        safeFetch(apiFetchClients, true),
       ]);
+
       dispatch({
         type: "SET_INITIAL_DATA",
-        payload: { inventory, installationMaterials, users, roles, income, expenses, waterTypes, servicePrices, jugBrands, empleados, franchises, stores, installationModels, clients },
+        payload: {
+          inventory,
+          installationMaterials,
+          users,
+          roles,
+          income,
+          expenses,
+          waterTypes,
+          servicePrices,
+          jugBrands,
+          empleados,
+          franchises,
+          stores,
+          installationModels,
+          clients,
+        },
       });
     } catch (error) {
       dispatch({ type: "SET_ERROR", payload: error.message });
     }
-  }, [isAuthenticated]);
+  }, [isAuthenticated, hasPermission]);
 
   useEffect(() => {
     if (!authLoading && isAuthenticated) {

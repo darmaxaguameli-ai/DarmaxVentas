@@ -7,6 +7,7 @@ const jwt = require('jsonwebtoken');
 const crypto = require('crypto');
 const { sendEmail } = require('../utils/emailService');
 const { getVerificationEmailTemplate } = require('../utils/templates/authEmailTemplates');
+const { PERMISSIONS, resolveUserPermissions } = require('../constants/permissions');
 
 // GET /users/me - Obtener información fresca de la sesión actual con todos sus roles y permisos
 router.get('/users/me', verifyToken, async (req, res) => {
@@ -25,7 +26,24 @@ router.get('/users/me', verifyToken, async (req, res) => {
 
     if (!user) return res.status(404).json({ error: 'Usuario no encontrado.' });
     const { password: _, ...userWithoutPassword } = user;
-    res.json(userWithoutPassword);
+    const effectivePermissions = Array.from(resolveUserPermissions(user));
+
+    let activeModules = [];
+    try {
+      activeModules = await prisma.modulo.findMany({
+        where: { activo: true },
+        orderBy: { orden: 'asc' },
+        select: { id: true, codigo: true, nombre: true, icono: true, orden: true, activo: true },
+      });
+    } catch (modErr) {
+      console.warn('Aviso: no se pudieron cargar módulos activos en /users/me:', modErr.message);
+    }
+
+    res.json({
+      ...userWithoutPassword,
+      effectivePermissions,
+      activeModules,
+    });
   } catch (error) {
     console.error('Error in GET /users/me:', error);
     res.status(500).json({ error: 'Error al obtener sesión de usuario.' });
@@ -84,26 +102,25 @@ router.put('/users/me/background', verifyToken, async (req, res) => {
 // GET all users (Staff only)
 router.get('/users', verifyToken, async (req, res) => {
   try {
-    const requester = req.fullUser;
-    const canSeeAll = requester.role === 'ADMIN' || 
-                      (requester.roles || []).some(r => 
-                        r.name?.toUpperCase() === 'ADMIN' ||
-                        r.canAccessRH || 
-                        r.canAccessManagement ||
-                        r.canAccessSistemas ||
-                        r.canManageSistemas ||
-                        r.canAccessMarketing ||
-                        r.name?.toUpperCase().includes('JEFE') ||
-                        r.name?.toUpperCase().includes('LIDER') ||
-                        (r.permisos || []).some(p => p.codigo === 'acceso.sistemas' || p.codigo === 'proyectosactividades.jefe' || p.codigo === 'acceso.proyectosactividades' || p.codigo === 'acceso.editorblog')
-                      ) ||
-                      requester.canAccessSistemas || requester.canManageSistemas || requester.canAccessMarketing ||
-                      (requester.permisos || []).some(p => p.codigo === 'acceso.sistemas' || p.codigo === 'proyectosactividades.jefe' || p.codigo === 'acceso.proyectosactividades' || p.codigo === 'acceso.editorblog');
+    const canSeeAll = req.isAdmin || req.hasPermission([
+      PERMISSIONS.RESUMEN.ACCESO,
+      PERMISSIONS.ADMINISTRACION.DIRECTORIO,
+      PERMISSIONS.ADMINISTRACION.RRHH,
+      PERMISSIONS.SISTEMAS.ACCESO,
+      PERMISSIONS.SISTEMAS.ROLES,
+      PERMISSIONS.SISTEMAS.PROYECTOS,
+      PERMISSIONS.SISTEMAS.PROYECTOS_JEFE,
+      PERMISSIONS.SISTEMAS.PROYECTOS_COLABORADOR,
+      PERMISSIONS.MARKETING.PLANNER,
+      PERMISSIONS.MARKETING.PLANNER_JEFE,
+      PERMISSIONS.MARKETING.PLANNER_COLABORADOR,
+      PERMISSIONS.CONTENIDO.BLOG,
+    ]);
     
     if (!canSeeAll) return res.status(403).json({ error: 'No tienes permiso para ver la lista de usuarios.' });
 
     const users = await prisma.user.findMany({
-      include: { roles: true, store: true, empleado: true }
+      include: { roles: true, store: true, empleado: true, permisos: true }
     });
     res.json(users);
   } catch (error) {
@@ -189,8 +206,12 @@ router.get('/users/:id', verifyToken, async (req, res) => {
 
     // Detección de permisos
     const isOwner = requester.id === id;
-    const isAdmin = requester.role === 'ADMIN' || (requester.roles || []).some(r => r.name?.toUpperCase() === 'ADMIN');
-    const isAuthorizedStaff = isAdmin || (requester.roles || []).some(r => r.canAccessRH || r.canAccessManagement);
+    const isAuthorizedStaff = req.isAdmin || req.hasPermission([
+      PERMISSIONS.ADMINISTRACION.DIRECTORIO,
+      PERMISSIONS.ADMINISTRACION.RRHH,
+      PERMISSIONS.SISTEMAS.ROLES,
+      PERMISSIONS.RESUMEN.ACCESO,
+    ]);
     
     if (!isOwner && !isAuthorizedStaff) {
         console.warn(`Unauthorized profile access attempt by ${requester.email} to ${id}`);

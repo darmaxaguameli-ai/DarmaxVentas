@@ -11,6 +11,7 @@ import apiClient, {
     fetchLeads
 } from '../../api/apiClient';
 import { useAuth } from '../../context/AuthContext';
+import { PERMISSIONS } from '../../constants/permissions';
 import { FaMapMarkerAlt, FaDirections, FaSearch, FaPlus, FaEdit, FaTrash, FaFileContract, FaPhone } from 'react-icons/fa';
 import Swal from 'sweetalert2';
 import { toast } from 'sonner';
@@ -48,21 +49,25 @@ const ShowcaseMap = () => {
     const [searchQuery, setSearchQuery] = useState('');
     const didLoad = useRef(false);
 
-    const isAdmin = user?.role === 'ADMIN';
-    const canManage = isAdmin || hasPermission('canAccessShowcase');
+    const isAdmin = user?.role === 'ADMIN' || user?.roles?.some(r => r.name?.toUpperCase() === 'ADMIN');
+    const canCreate = isAdmin || hasPermission(PERMISSIONS.INGENIERIA.MAPA_CREAR);
+    const canEdit = isAdmin || hasPermission(PERMISSIONS.INGENIERIA.MAPA_EDITAR);
+    const canDelete = isAdmin || hasPermission(PERMISSIONS.INGENIERIA.MAPA_ELIMINAR);
+    const canManage = canCreate || canEdit || canDelete;
 
     const loadData = useCallback(async () => {
         try {
             setLoading(true);
-            const [instData, docData, leadData] = await Promise.all([
+            const [instRes, docRes, leadRes] = await Promise.allSettled([
                 fetchShowcaseInstallations(),
                 fetchLegalDocuments(),
                 fetchLeads()
             ]);
-            setInstallations(instData || []);
-            setDocuments(docData || []);
+            setInstallations(instRes.status === 'fulfilled' ? (instRes.value || []) : []);
+            setDocuments(docRes.status === 'fulfilled' ? (docRes.value || []) : []);
+            const leadData = leadRes.status === 'fulfilled' ? (leadRes.value || []) : [];
             // Filtrar solo leads cerrados o instalados para vinculación sugerida
-            setLeads((leadData || []).filter(l => l.status === 'CERRADO' || l.status === 'INSTALADO' || l.tipo === 'CLIENTE_VENTA'));
+            setLeads(leadData.filter(l => l.status === 'CERRADO' || l.status === 'INSTALADO' || l.tipo === 'CLIENTE_VENTA'));
         } catch (error) {
             console.error('Error al cargar datos:', error);
             toast.error("Error al cargar datos del sistema");

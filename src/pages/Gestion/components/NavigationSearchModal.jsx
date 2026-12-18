@@ -2,72 +2,50 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../../context/AuthContext';
-import { menuStructure } from '../GestionSidebar';
+import { buildVisibleSidebarMenu } from '../../../config/modulesConfig';
 
 const NavigationSearchModal = ({ isOpen, onClose }) => {
-  const { hasPermission, user } = useAuth();
+  const { hasPermission, activeModules, isAdmin } = useAuth();
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
   const inputRef = useRef(null);
   const listRef = useRef(null);
 
-  const checkPerm = (perm) => {
-    if (!perm) return true;
-    if (Array.isArray(perm)) return perm.some((p) => hasPermission(p));
-    return hasPermission(perm);
-  };
-
-  // Extraer todos los apartados a los que el usuario tiene acceso según sus permisos y rol
+  // Extraer todos los apartados visibles según módulos activos en BD y permisos del usuario
   const accessibleItems = useMemo(() => {
+    const visibleMenu = buildVisibleSidebarMenu(activeModules, hasPermission, isAdmin);
     const list = [];
-    menuStructure.forEach((item) => {
-      // 1. Enlace directo
+
+    visibleMenu.forEach((item) => {
       if (item.type === 'link') {
-        const allowed =
-          (!item.permission || checkPerm(item.permission)) &&
-          (!item.adminOnly || user?.role === 'ADMIN');
-        if (allowed) {
-          list.push({
-            id: item.path,
-            name: item.name,
-            path: item.path,
-            icon: item.icon,
-            group: 'Principal',
-          });
-        }
+        list.push({
+          id: item.path,
+          name: item.name,
+          path: item.path,
+          icon: item.icon,
+          group: 'Principal',
+        });
       }
 
-      // 2. Grupos de apartados
       if (item.type === 'group' && Array.isArray(item.children)) {
-        const groupAllowed =
-          (!item.permission || checkPerm(item.permission)) &&
-          (!item.adminOnly || user?.role === 'ADMIN');
-
-        if (groupAllowed) {
-          item.children.forEach((child) => {
-            const childAllowed =
-              (!child.permission || checkPerm(child.permission)) &&
-              (!child.adminOnly || user?.role === 'ADMIN');
-
-            if (childAllowed) {
-              const fullPath = child.path.startsWith('/')
-                ? child.path
-                : `/gestion/${child.path}`;
-              list.push({
-                id: `${item.name}-${child.name}`,
-                name: child.name,
-                path: fullPath,
-                icon: child.icon,
-                group: item.name,
-              });
-            }
+        item.children.forEach((child) => {
+          const fullPath = child.path.startsWith('/')
+            ? child.path
+            : `/gestion/${child.path}`;
+          list.push({
+            id: `${item.name}-${child.name}`,
+            name: child.name,
+            path: fullPath,
+            icon: child.icon,
+            group: item.name,
           });
-        }
+        });
       }
     });
+
     return list;
-  }, [hasPermission, user]);
+  }, [activeModules, hasPermission, isAdmin]);
 
   // Normalizar texto para búsqueda insensible a acentos
   const normalize = (str) =>

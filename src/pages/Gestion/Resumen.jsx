@@ -1,6 +1,8 @@
 import { useMemo, useState, useEffect } from "react";
 import { useGestion } from "./context/GestionContext";
 import { useAuth } from "../../context/AuthContext";
+import { PERMISSIONS } from "../../constants/permissions";
+import { getFirstAccessibleGestionRoute } from "../../config/modulesConfig";
 import { useNavigate } from "react-router-dom";
 import CashFlowChart from "./components/CashFlowChart";
 import ExpensePieChart from './components/ExpensePieChart';
@@ -76,7 +78,7 @@ const StatCard = ({ title, value, subtext, type, badgeText, icon }) => {
 
 const Resumen = () => {
     const { state } = useGestion();
-    const { user, hasPermission } = useAuth();
+    const { user, isAdmin, activeModules, hasPermission } = useAuth();
     const navigate = useNavigate();
     const { income, expenses, inventory, dailySalesRecords, loading } = state;
     const [timePeriod, setTimePeriod] = useState('monthly'); // 'monthly' or 'annual'
@@ -85,44 +87,15 @@ const Resumen = () => {
     // Estado para controlar cuántos elementos de inventario se muestran por defecto
     const [showAllInventory, setShowAllInventory] = useState(false);
 
-    // Validación RBAC: acceso.resumenoperativo
+    // Validación RBAC: resumen.acceso (si no tiene permiso, redirige a su primera pantalla disponible)
     useEffect(() => {
         if (loading) return;
         
-        if (!hasPermission('acceso.resumenoperativo') && !hasPermission('canViewSummary')) {
-            console.log("No cuentas con permiso para ver el Resumen Operativo. Redirigiendo a tu sección asignada...");
-            
-            if (hasPermission('acceso.inventarioglobal') || hasPermission('canAccessInventory')) navigate('/gestion/inventario', { replace: true });
-            else if (hasPermission('acceso.cortesvending') || hasPermission('canAccessVending')) navigate('/gestion/vending', { replace: true });
-            else if (hasPermission('acceso.cotizadordistribuidor') || hasPermission('canAccessDistributorQuotes')) navigate('/gestion/cotizador-distribuidores', { replace: true });
-            else if (hasPermission('acceso.cotizadordarmax') || hasPermission('canAccessQuotes')) navigate('/gestion/cotizador', { replace: true });
-            else if (hasPermission('acceso.controlinstalacion') || hasPermission('canAccessInstallation')) navigate('/gestion/instalacion', { replace: true });
-            else if (hasPermission('acceso.mapainstalaciones') || hasPermission('canAccessShowcase')) navigate('/gestion/mapa-instalaciones', { replace: true });
-            else if (hasPermission('acceso.sistemas') || hasPermission('canAccessSistemas') || hasPermission('proyectosactividades.jefe') || hasPermission('proyectosactividades.colaborador') || hasPermission('acceso.proyectosactividades')) navigate('/gestion/sistemas', { replace: true });
-            else if (hasPermission('acceso.permisosyroles') || hasPermission('acceso.rolesypermisos')) navigate('/gestion/roles', { replace: true });
-            else if (hasPermission('acceso.plannerdigital') || hasPermission('plannerdigital.jefe') || hasPermission('plannerdigital.colaborador') || hasPermission('canAccessMarketing')) navigate('/gestion/marketing', { replace: true });
-            else if (hasPermission('acceso.promociones')) navigate('/gestion/promociones', { replace: true });
-            else if (hasPermission('acceso.editorblog')) navigate('/gestion/blog', { replace: true });
-            else if (hasPermission('acceso.centrodeguias')) navigate('/gestion/guias', { replace: true });
-            else if (hasPermission('acceso.tesoreriaingresos') || hasPermission('canAccessFinances')) navigate('/gestion/ingresos', { replace: true });
-            else if (hasPermission('acceso.comprasxcp')) navigate('/gestion/compras', { replace: true });
-            else if (hasPermission('acceso.contabilidaderp') || hasPermission('canAccessAccounting')) navigate('/gestion/contabilidad', { replace: true });
-            else if (hasPermission('acceso.facturacioncfdi')) navigate('/gestion/fiscal', { replace: true });
-            else if (hasPermission('acceso.prospeccionleads') || hasPermission('canAccessLeads')) navigate('/gestion/prospeccion', { replace: true });
-            else if (hasPermission('acceso.crmycobranza')) navigate('/gestion/crm', { replace: true });
-            else if (hasPermission('acceso.gestiondocumental') || hasPermission('canAccessLegal')) navigate('/gestion/documentos', { replace: true });
-            else if (hasPermission('acceso.arealegal')) navigate('/gestion/legal', { replace: true });
-            else if (hasPermission('acceso.directorio') || hasPermission('canAccessRH')) navigate('/gestion/usuarios', { replace: true });
-            else if (hasPermission('acceso.rrhhynominas')) navigate('/gestion/recursos-humanos', { replace: true });
-            else if (hasPermission('acceso.configuracionbase') || hasPermission('canAccessConfig')) navigate('/gestion/configuracion', { replace: true });
-            else {
-                console.warn("Usuario sin sub-módulos de gestión disponibles. Enviando a selector de entorno.");
-                navigate('/role-selector', { replace: true });
-            }
+        if (!hasPermission(PERMISSIONS.RESUMEN.ACCESO)) {
+            const nextRoute = getFirstAccessibleGestionRoute(activeModules, hasPermission, isAdmin);
+            navigate(nextRoute === '/gestion' ? '/role-selector' : nextRoute, { replace: true });
         }
-    }, [hasPermission, navigate, loading]);
-
-    const isAdmin = user?.roles?.some(r => r.name === 'ADMIN') || user?.role === 'ADMIN';
+    }, [hasPermission, activeModules, isAdmin, navigate, loading]);
 
     const { totalIncome, totalExpenses, netProfit, incomeTransactions, expenseTransactions } = useMemo(() => {
         const now = new Date();

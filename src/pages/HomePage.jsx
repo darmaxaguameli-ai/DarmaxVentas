@@ -11,7 +11,7 @@ const HomePage = () => {
   const [isExiting, setIsExiting] = useState(false);
   const navigate = useNavigate();
   const { theme, toggleTheme } = useTheme();
-  const { isAuthenticated, user, hasPermission, loading } = useAuth();
+  const { isAuthenticated, user, hasModuleAccess, loading } = useAuth();
   
   const isMaintenanceMode = import.meta.env.VITE_MAINTENANCE_MODE === 'true';
 
@@ -30,17 +30,17 @@ const HomePage = () => {
     if (!loading && isAuthenticated && !isMaintenanceMode) {
       let redirectPath = '/pedidos';
       
-      if (hasPermission('canAccessManagement')) {
+      if (hasModuleAccess('management')) {
         redirectPath = '/gestion';
-      } else if (hasPermission('canAccessPOS')) {
+      } else if (hasModuleAccess('pos')) {
         redirectPath = '/ventas/mostrador';
-      } else if (hasPermission('canAccessDelivery')) {
+      } else if (hasModuleAccess('delivery')) {
         redirectPath = '/repartidor/dashboard';
       }
 
       navigate(redirectPath, { replace: true });
     }
-  }, [isAuthenticated, loading, hasPermission, navigate]);
+  }, [isAuthenticated, loading, hasModuleAccess, navigate]);
 
   const handleNavigation = (path) => {
     triggerHaptic(12);

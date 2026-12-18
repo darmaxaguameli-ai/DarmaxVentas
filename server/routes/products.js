@@ -2,6 +2,23 @@ const express = require('express');
 const router = express.Router();
 const prisma = require('../lib/prisma');
 const { verifyToken, requirePermission } = require('../middleware/auth');
+const { PERMISSIONS } = require('../constants/permissions');
+
+const PRODUCT_CREATE = [
+  PERMISSIONS.ADMINISTRACION.ARTICULOS_VENTA_CREAR,
+  PERMISSIONS.ADMINISTRACION.CONFIGURACION_CREAR,
+  PERMISSIONS.INGENIERIA.INVENTARIO_CREAR,
+];
+const PRODUCT_EDIT = [
+  PERMISSIONS.ADMINISTRACION.ARTICULOS_VENTA_EDITAR,
+  PERMISSIONS.ADMINISTRACION.CONFIGURACION_EDITAR,
+  PERMISSIONS.INGENIERIA.INVENTARIO_EDITAR,
+];
+const PRODUCT_DELETE = [
+  PERMISSIONS.ADMINISTRACION.ARTICULOS_VENTA_ELIMINAR,
+  PERMISSIONS.ADMINISTRACION.CONFIGURACION_ELIMINAR,
+  PERMISSIONS.INGENIERIA.INVENTARIO_ELIMINAR,
+];
 const jwt = require('jsonwebtoken');
 
 // --- HELPER: Ensure Category Exists ---
@@ -24,7 +41,7 @@ router.get('/product-categories', async (req, res) => {
     }
 });
 
-router.post('/product-categories', verifyToken, requirePermission('canAccessInventory'), async (req, res) => {
+router.post('/product-categories', verifyToken, requirePermission(PRODUCT_CREATE), async (req, res) => {
     try {
         const { name, isPublic, icon } = req.body;
         const category = await prisma.productCategory.create({
@@ -37,7 +54,7 @@ router.post('/product-categories', verifyToken, requirePermission('canAccessInve
     }
 });
 
-router.put('/product-categories/:id', verifyToken, requirePermission('canAccessInventory'), async (req, res) => {
+router.put('/product-categories/:id', verifyToken, requirePermission(PRODUCT_EDIT), async (req, res) => {
     try {
         const category = await prisma.productCategory.update({
             where: { id: req.params.id },
@@ -49,7 +66,7 @@ router.put('/product-categories/:id', verifyToken, requirePermission('canAccessI
     }
 });
 
-router.delete('/product-categories/:id', verifyToken, requirePermission(['canAccessInventory', 'canAccessConfig', 'acceso.inventarioparainstalacion', 'acceso.articulosventa']), async (req, res) => {
+router.delete('/product-categories/:id', verifyToken, requirePermission(PRODUCT_DELETE), async (req, res) => {
     try {
         const { id } = req.params;
         const category = await prisma.productCategory.findUnique({ where: { id } });
@@ -81,7 +98,7 @@ router.delete('/product-categories/:id', verifyToken, requirePermission(['canAcc
     }
 });
 
-router.post('/product-categories/batch-delete', verifyToken, requirePermission(['canAccessInventory', 'canAccessConfig', 'acceso.inventarioparainstalacion', 'acceso.articulosventa']), async (req, res) => {
+router.post('/product-categories/batch-delete', verifyToken, requirePermission(PRODUCT_DELETE), async (req, res) => {
     try {
         const { ids } = req.body;
         if (!Array.isArray(ids) || ids.length === 0) {
@@ -175,7 +192,7 @@ router.get('/products', async (req, res) => {
   }
 });
 
-router.post('/products', verifyToken, requirePermission(['canAccessInventory', 'canAccessConfig', 'acceso.inventarioparainstalacion', 'acceso.articulosventa']), async (req, res) => {
+router.post('/products', verifyToken, requirePermission(PRODUCT_CREATE), async (req, res) => {
   try {
     const { category, ...data } = req.body;
     const catRecord = await ensureCategory(category);
@@ -194,7 +211,7 @@ router.post('/products', verifyToken, requirePermission(['canAccessInventory', '
 });
 
 // ✅ NUEVO: ENDPOINT DE CARGA MASIVA
-router.post('/products/bulk', verifyToken, requirePermission('canAccessInventory'), async (req, res) => {
+router.post('/products/bulk', verifyToken, requirePermission(PRODUCT_CREATE), async (req, res) => {
   try {
     const products = req.body;
     if (!Array.isArray(products)) return res.status(400).json({ error: 'Se espera un arreglo de productos' });
@@ -225,7 +242,7 @@ router.post('/products/bulk', verifyToken, requirePermission('canAccessInventory
   }
 });
 
-router.put('/products/:id', verifyToken, requirePermission(['canAccessInventory', 'canAccessConfig', 'acceso.inventarioparainstalacion', 'acceso.articulosventa']), async (req, res) => {
+router.put('/products/:id', verifyToken, requirePermission(PRODUCT_EDIT), async (req, res) => {
   const { id: productId } = req.params;
   const { stock, category, ...rawData } = req.body;
   
@@ -275,7 +292,7 @@ router.put('/products/:id', verifyToken, requirePermission(['canAccessInventory'
   }
 });
 
-router.delete('/products/:id', verifyToken, requirePermission(['canAccessInventory', 'canAccessConfig', 'acceso.inventarioparainstalacion', 'acceso.articulosventa']), async (req, res) => {
+router.delete('/products/:id', verifyToken, requirePermission(PRODUCT_DELETE), async (req, res) => {
   const { id } = req.params;
   try {
     await prisma.$transaction(async (tx) => {
@@ -294,7 +311,7 @@ router.delete('/products/:id', verifyToken, requirePermission(['canAccessInvento
 });
 
 // Endpoint para eliminación masiva atómica (de golpe)
-router.post('/products/batch-delete', verifyToken, requirePermission(['canAccessInventory', 'canAccessConfig', 'acceso.inventarioparainstalacion', 'acceso.articulosventa']), async (req, res) => {
+router.post('/products/batch-delete', verifyToken, requirePermission(PRODUCT_DELETE), async (req, res) => {
   const { ids } = req.body;
   if (!Array.isArray(ids) || ids.length === 0) {
     return res.status(400).json({ error: 'Se requiere una lista de IDs para eliminar.' });
@@ -326,7 +343,7 @@ router.get('/water-types', async (req, res) => {
   }
 });
 
-router.post('/water-types', verifyToken, requirePermission('canAccessInventory'), async (req, res) => {
+router.post('/water-types', verifyToken, requirePermission(PRODUCT_CREATE), async (req, res) => {
   try {
     const { name } = req.body;
     const waterType = await prisma.waterType.create({ data: { name } });
@@ -336,7 +353,7 @@ router.post('/water-types', verifyToken, requirePermission('canAccessInventory')
   }
 });
 
-router.put('/water-types/:id', verifyToken, requirePermission('canAccessInventory'), async (req, res) => {
+router.put('/water-types/:id', verifyToken, requirePermission(PRODUCT_EDIT), async (req, res) => {
   try {
     const { name } = req.body;
     const waterType = await prisma.waterType.update({ where: { id: req.params.id }, data: { name } });
@@ -346,7 +363,7 @@ router.put('/water-types/:id', verifyToken, requirePermission('canAccessInventor
   }
 });
 
-router.delete('/water-types/:id', verifyToken, requirePermission('canAccessInventory'), async (req, res) => {
+router.delete('/water-types/:id', verifyToken, requirePermission(PRODUCT_DELETE), async (req, res) => {
   try {
     await prisma.waterType.delete({ where: { id: req.params.id } });
     res.status(204).send();
@@ -368,7 +385,7 @@ router.get('/service-prices', async (req, res) => {
   }
 });
 
-router.post('/service-prices', verifyToken, requirePermission('canAccessInventory'), async (req, res) => {
+router.post('/service-prices', verifyToken, requirePermission(PRODUCT_CREATE), async (req, res) => {
   try {
     const { name, method, price, waterTypeId } = req.body;
     const servicePrice = await prisma.servicePrice.create({
@@ -380,7 +397,7 @@ router.post('/service-prices', verifyToken, requirePermission('canAccessInventor
   }
 });
 
-router.put('/service-prices/:id', verifyToken, requirePermission('canAccessInventory'), async (req, res) => {
+router.put('/service-prices/:id', verifyToken, requirePermission(PRODUCT_EDIT), async (req, res) => {
   try {
     const { name, method, price, waterTypeId } = req.body;
     const servicePrice = await prisma.servicePrice.update({
@@ -398,7 +415,7 @@ router.put('/service-prices/:id', verifyToken, requirePermission('canAccessInven
   }
 });
 
-router.delete('/service-prices/:id', verifyToken, requirePermission('canAccessInventory'), async (req, res) => {
+router.delete('/service-prices/:id', verifyToken, requirePermission(PRODUCT_DELETE), async (req, res) => {
   try {
     await prisma.servicePrice.delete({ where: { id: req.params.id } });
     res.status(204).send();
@@ -423,7 +440,7 @@ router.get('/jug-brands', async (req, res) => {
   }
 });
 
-router.put('/jug-brands-reorder', verifyToken, requirePermission('canAccessInventory'), async (req, res) => {
+router.put('/jug-brands-reorder', verifyToken, requirePermission(PRODUCT_EDIT), async (req, res) => {
   try {
     const { orderedIds } = req.body;
     if (!Array.isArray(orderedIds)) {
@@ -454,7 +471,7 @@ router.put('/jug-brands-reorder', verifyToken, requirePermission('canAccessInven
   }
 });
 
-router.post('/jug-brands', verifyToken, requirePermission('canAccessInventory'), async (req, res) => {
+router.post('/jug-brands', verifyToken, requirePermission(PRODUCT_CREATE), async (req, res) => {
   try {
     const { 
       name, 
@@ -496,7 +513,7 @@ router.post('/jug-brands', verifyToken, requirePermission('canAccessInventory'),
   }
 });
 
-router.put('/jug-brands/:id', verifyToken, requirePermission('canAccessInventory'), async (req, res) => {
+router.put('/jug-brands/:id', verifyToken, requirePermission(PRODUCT_EDIT), async (req, res) => {
   try {
     const { 
       name, 
@@ -534,7 +551,7 @@ router.put('/jug-brands/:id', verifyToken, requirePermission('canAccessInventory
   }
 });
 
-router.delete('/jug-brands/:id', verifyToken, requirePermission('canAccessInventory'), async (req, res) => {
+router.delete('/jug-brands/:id', verifyToken, requirePermission(PRODUCT_DELETE), async (req, res) => {
   try {
     await prisma.jugBrand.delete({ where: { id: req.params.id } });
     res.status(204).send();

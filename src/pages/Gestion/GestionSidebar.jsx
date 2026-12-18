@@ -5,149 +5,10 @@ import { useAuth } from "../../context/AuthContext";
 import { useTheme } from "../../context/ThemeContext";
 import { GestionContext } from "./context/GestionContext";
 import { triggerHaptic } from "../../utils/haptics";
+import { MODULES_CONFIG, buildVisibleSidebarMenu } from "../../config/modulesConfig";
 
-// Definición de la estructura del menú (exportada para el buscador rápido)
-export const menuStructure = [
-  {
-    type: "link",
-    name: "Resumen Operativo",
-    path: "/gestion",
-    icon: "dashboard",
-    permission: ["acceso.resumenoperativo", "canViewSummary"],
-  },
-  {
-    type: "group",
-    name: "Cotizadores",
-    icon: "request_quote",
-    children: [
-      { name: "Cotizador Dist.", path: "cotizador-distribuidores", icon: "local_shipping", permission: ["acceso.cotizadordistribuidor", "canAccessDistributorQuotes"] },
-      { name: "Cotizador Darmax", path: "cotizador", icon: "request_quote", permission: ["acceso.cotizadordarmax", "canAccessQuotes"] },
-    ],
-  },
-  {
-    type: "group",
-    name: "Operaciones",
-    icon: "storefront",
-    children: [
-      { name: "Cortes Vending", path: "vending", icon: "smart_toy", permission: ["acceso.cortesvending", "canAccessVending"] },
-    ],
-  },
-  {
-    type: "group",
-    name: "Ingeniería y Proyectos",
-    icon: "engineering",
-    children: [
-      { name: "Inventario para Instalación", path: "inventario", icon: "inventory_2", permission: ["acceso.inventarioparainstalacion", "acceso.inventarioglobal", "canAccessInventory"] },
-      { name: "Control de Instalación", path: "instalacion", icon: "construction", permission: ["acceso.controlinstalacion", "canAccessInstallation"] },
-      { name: "Mapa de Instalaciones", path: "mapa-instalaciones", icon: "map", permission: ["acceso.mapainstalaciones", "canAccessShowcase"] },
-    ],
-  },
-  {
-    type: "group",
-    name: "Sistemas",
-    icon: "terminal",
-    children: [
-      { 
-        name: "Proyectos y Actividades", 
-        path: "sistemas", 
-        icon: "terminal", 
-        permission: [
-          "acceso.proyectosactividades", 
-          "proyectosactividades.jefe", 
-          "proyectosactividades.colaborador", 
-          "acceso.proyectosactividades.jefe", 
-          "acceso.proyectosactividades.colaborador"
-        ] 
-      },
-      { 
-        name: "Roles y Permisos", 
-        path: "roles", 
-        icon: "security", 
-        permission: [
-          "acceso.permisosyroles", 
-          "acceso.rolesypermisos", 
-          "canManageSistemas"
-        ] 
-      },
-    ],
-  },
-  {
-    type: "group",
-    name: "Marketing y Estrategia",
-    icon: "campaign",
-    children: [
-      { 
-        name: "Planner Digital", 
-        path: "marketing", 
-        icon: "ads_click", 
-        permission: [
-          "acceso.plannerdigital", 
-          "plannerdigital.jefe", 
-          "plannerdigital.colaborador", 
-          "acceso.plannerdigital.jefe", 
-          "acceso.plannerdigital.colaborador"
-        ] 
-      },
-      { 
-        name: "Promociones", 
-        path: "promociones", 
-        icon: "loyalty", 
-        permission: ["acceso.promociones"] 
-      },
-    ],
-  },
-  {
-    type: "group",
-    name: "Contenido y Recursos",
-    icon: "auto_stories",
-    children: [
-      { name: "Editor de Blog", path: "blog", icon: "newspaper", permission: ["acceso.editorblog"] },
-      { name: "Centro de Guías", path: "guias", icon: "menu_book", permission: ["acceso.centrodeguias"] },
-    ],
-  },
-  {
-    type: "group",
-    name: "Finanzas y Contabilidad",
-    icon: "account_balance_wallet",
-    children: [
-      { name: "Tesorería (Ingresos)", path: "ingresos", icon: "account_balance_wallet", permission: ["acceso.tesoreriaingresos", "canAccessFinances"] },
-      { name: "Compras y CxP", path: "compras", icon: "shopping_cart", permission: ["acceso.comprasxcp"] },
-      { name: "Contabilidad ERP", path: "contabilidad", icon: "account_balance", permission: ["acceso.contabilidaderp", "canAccessAccounting"] },
-      { name: "Facturación (CFDI 4.0)", path: "fiscal", icon: "receipt_long", permission: ["acceso.facturacioncfdi"] },
-      { name: "Prospección / Leads", path: "prospeccion", icon: "trending_up", permission: ["acceso.prospeccionleads", "canAccessLeads"] },
-      { name: "CRM y Cobranza", path: "crm", icon: "people", permission: ["acceso.crmycobranza"] },
-    ],
-  },
-  {
-    type: "group",
-    name: "Legal",
-    icon: "gavel",
-    children: [
-      { name: "Gestión Documental", path: "documentos", icon: "folder_open", permission: ["acceso.gestiondocumental"] },
-      { name: "Área Legal", path: "legal", icon: "balance", permission: ["acceso.arealegal", "canAccessLegal"] },
-    ],
-  },
-  {
-    type: "group",
-    name: "Administración",
-    icon: "settings_suggest",
-    children: [
-      { name: "Directorio", path: "usuarios", icon: "group", permission: ["acceso.directorio"] },
-      { name: "RRHH y Nóminas", path: "recursos-humanos", icon: "folder_managed", permission: ["acceso.rrhhynominas", "canAccessRH"] },
-      { name: "Configuración Base", path: "configuracion", icon: "tune", permission: ["acceso.configuracionbase", "canAccessConfig", "acceso.configuracion.fondo"] },
-    ],
-  },
-  {
-    type: "group",
-    name: "Otros Entornos",
-    icon: "swap_horiz",
-    children: [
-      { name: "Caja y Mostrador (POS)", path: "/ventas/mostrador", icon: "point_of_sale", permission: ["canAccessPOS", "acceso.pos", "acceso.ventasmostrador"] },
-      { name: "Dashboard Repartidor", path: "/repartidor/dashboard", icon: "local_shipping", permission: ["canAccessDelivery", "acceso.delivery", "acceso.repartidor"] },
-      { name: "Selector de Entorno", path: "/role-selector", icon: "apps" },
-    ],
-  },
-];
+// Exportamos el catálogo de configuración por compatibilidad
+export const menuStructure = MODULES_CONFIG;
 
 // Tooltip flotante estilizado con portal (nunca se corta con overflow ni desborda el sidebar)
 const DropletTooltip = ({ text, subtext, parentRef }) => {
@@ -272,24 +133,9 @@ const SidebarItem = ({ item, isCollapsed, user, onClose, isMobile, isOpen, onTog
     }
   }, [isOpen, effectiveCollapsed]);
   
-  const checkPerm = (perm) => {
-    if (!perm) return true;
-    if (Array.isArray(perm)) return perm.some(p => hasPermission(p));
-    return hasPermission(perm);
-  };
-
-  // 1. Verificación de Permisos Dinámicos para el ítem raíz
-  if (item.permission && !checkPerm(item.permission)) return null;
-  if (item.adminOnly && user?.role !== 'ADMIN') return null;
-
-  // 2. Filtrar hijos basados en permisos
-  const visibleChildren = item.children?.filter(child => {
-    if (child.permission && !checkPerm(child.permission)) return false;
-    if (child.adminOnly && user?.role !== 'ADMIN') return false;
-    return true;
-  });
-
-  if (item.type === 'group' && (!visibleChildren || visibleChildren.length === 0)) return null;
+  // Los elementos ya llegan pre-filtrados por buildVisibleSidebarMenu (BD + permisos)
+  const visibleChildren = item.children || [];
+  if (item.type === 'group' && visibleChildren.length === 0) return null;
 
   const isActive = item.type === 'link'
     ? location.pathname === item.path || (item.path !== '/gestion' && location.pathname.includes(item.path))
@@ -450,12 +296,18 @@ const SidebarItem = ({ item, isCollapsed, user, onClose, isMobile, isOpen, onTog
 };
 
 const GestionSidebar = ({ isOpen, onClose, isCollapsed, toggleCollapsed }) => {
-  const { user, logout } = useAuth();
+  const { user, isAdmin, activeModules, hasPermission, logout } = useAuth();
   const navigate = useNavigate();
   const { theme, toggleTheme } = useTheme();
   const location = useLocation();
   const gestionContext = useContext(GestionContext);
   const empleados = gestionContext?.state?.empleados || [];
+
+  // Menú dinámico construido desde los módulos activos en BD + permisos del usuario
+  const visibleMenu = useMemo(
+    () => buildVisibleSidebarMenu(activeModules, hasPermission, isAdmin),
+    [activeModules, hasPermission, isAdmin]
+  );
 
   // Puesto de trabajo real vinculado desde Empleados
   const userPuesto = useMemo(() => {
@@ -487,7 +339,7 @@ const GestionSidebar = ({ isOpen, onClose, isCollapsed, toggleCollapsed }) => {
 
   // Detectar grupo activo según la ruta actual
   const getActiveGroup = () => {
-    const activeGroup = menuStructure.find(item => 
+    const activeGroup = visibleMenu.find(item => 
       item.type === 'group' && 
       item.children?.some(child => child.path.startsWith('/') ? location.pathname === child.path : location.pathname.includes(child.path))
     );
@@ -500,7 +352,7 @@ const GestionSidebar = ({ isOpen, onClose, isCollapsed, toggleCollapsed }) => {
     if (!isCollapsed) {
       setOpenGroup(getActiveGroup());
     }
-  }, [location.pathname, isCollapsed]);
+  }, [location.pathname, isCollapsed, visibleMenu]);
 
   const handleToggleGroup = (groupName) => {
     setOpenGroup(prevOpenGroup => (prevOpenGroup === groupName ? null : groupName));
@@ -602,9 +454,9 @@ const GestionSidebar = ({ isOpen, onClose, isCollapsed, toggleCollapsed }) => {
 
         {/* Contenedor de Apartados con Scroll Suave sin Barra Visible */}
         <div className="flex-1 min-h-0 pr-0.5 pb-2 space-y-1 overscroll-contain select-none overflow-y-auto overflow-x-hidden touch-pan-y [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
-          {menuStructure.map((item, index) => (
+          {visibleMenu.map((item) => (
             <SidebarItem 
-              key={index} 
+              key={item.id || item.codigo || item.name} 
               item={item} 
               isCollapsed={isCollapsed} 
               isMobile={isOpen}

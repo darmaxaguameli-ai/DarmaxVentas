@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { useAuth } from '../../context/AuthContext';
+import { PERMISSIONS } from '../../constants/permissions';
 import { 
     FaPlus, FaCheck, FaTimes, FaExternalLinkAlt, 
     FaCalendarAlt, FaBullhorn, FaTrash, FaEdit, 
@@ -76,7 +77,7 @@ const WORK_COLUMNS = [
 const Marketing = () => {
     const { user: authUser, hasPermission } = useAuth();
     
-    // Detección exhaustiva de Jefe vs Colaborador (plannerdigital.jefe vs plannerdigital.colaborador)
+    // Detección precisa de Jefe vs Colaborador (marketing.planner.jefe)
     const isRealJefe = useMemo(() => {
         if (!authUser) return false;
 
@@ -85,26 +86,8 @@ const Marketing = () => {
                         authUser?.roles?.some(r => r.name?.toUpperCase() === 'ADMIN');
         if (isAdmin) return true;
 
-        // 2. Permisos explícitos o equivalentes de Jefe de Marketing
-        if (
-            hasPermission('plannerdigital.jefe') ||
-            hasPermission('acceso.plannerdigital.jefe') ||
-            hasPermission('canAccessMarketing')
-        ) {
-            return true;
-        }
-
-        // 3. Verificación en la lista de roles del usuario
-        if (Array.isArray(authUser?.roles)) {
-            const hasJefeRole = authUser.roles.some(r => {
-                const rn = (r.name || '').toUpperCase().trim();
-                return (rn.includes('JEFE') || rn.includes('LIDER') || rn.includes('ENCARGADO') || rn.includes('DIRECTOR') || rn.includes('GERENTE')) &&
-                       (rn.includes('MARKETING') || rn.includes('DIGITAL') || rn.includes('ESTRATEGIA'));
-            });
-            if (hasJefeRole) return true;
-        }
-
-        return false;
+        // 2. Permiso explícito de Jefe de Marketing
+        return hasPermission(PERMISSIONS.MARKETING.PLANNER_JEFE);
     }, [authUser, hasPermission]);
 
     const [viewAsRole, setViewAsRole] = useState(isRealJefe ? 'JEFE' : 'COLABORADOR');

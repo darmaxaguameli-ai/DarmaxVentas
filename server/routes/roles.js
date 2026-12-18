@@ -2,28 +2,25 @@ const express = require('express');
 const router = express.Router();
 const prisma = require('../lib/prisma');
 const { verifyToken } = require('../middleware/auth');
+const {
+  PERMISSIONS,
+  mapPermissionsToLegacyFlags,
+  syncModulesAndPermissionsCatalog,
+} = require('../constants/permissions');
 
-// Middleware para verificar que el usuario tenga acceso a Sistemas o sea Administrador
-const requireSistemasOrAdmin = (req, res, next) => {
-  const user = req.fullUser;
-  if (!user) return res.status(401).json({ error: 'No autenticado. Por favor inicia sesión.' });
-
-  const isAdmin = user.role === 'ADMIN' || (user.roles || []).some(r => r.name?.toUpperCase() === 'ADMIN');
-  if (isAdmin) return next();
-
-  const hasSistemas = (user.roles || []).some(r => 
-    r.canAccessSistemas || 
-    r.canManageSistemas || 
-    (r.permisos || []).some(p => p.codigo === 'acceso.sistemas')
-  ) || (user.permisos || []).some(p => p.codigo === 'acceso.sistemas') ||
-  user.canAccessSistemas || user.canManageSistemas;
-
-  if (!hasSistemas) {
-    return res.status(403).json({ 
-      error: 'Acceso restringido. Esta sección y sus funciones dependen del permiso de Sistemas (acceso.sistemas) o Administrador.' 
-    });
+// Middleware por acción para Roles y Permisos (crear / editar / eliminar)
+const requireRolesAction = (actionPerm) => (req, res, next) => {
+  if (!req.fullUser) {
+    return res.status(401).json({ error: 'No autenticado. Por favor inicia sesión.' });
   }
-  next();
+
+  if (req.isAdmin || req.hasPermission(actionPerm)) {
+    return next();
+  }
+
+  return res.status(403).json({
+    error: `Acceso restringido. Requiere el permiso "${actionPerm}" o Administrador.`,
+  });
 };
 
 // =====================================================================
@@ -37,13 +34,14 @@ router.get('/roles', verifyToken, async (req, res) => {
       include: {
         _count: { select: { users: true, permisos: true } },
         permisos: {
-          select: { id: true, codigo: true, nombre: true, moduloId: true, submoduloId: true }
+          select: { id: true, codigo: true, nombre: true, descripcion: true, moduloId: true },
+          orderBy: { codigo: 'asc' },
         },
         users: {
-          select: { id: true, name: true, customId: true, email: true }
-        }
+          select: { id: true, name: true, customId: true, email: true },
+        },
       },
-      orderBy: { name: 'asc' }
+      orderBy: { name: 'asc' },
     });
     res.json(roles);
   } catch (error) {
@@ -53,10 +51,10 @@ router.get('/roles', verifyToken, async (req, res) => {
 });
 
 // POST crear nuevo rol maestro
-router.post('/roles', verifyToken, requireSistemasOrAdmin, async (req, res) => {
+router.post('/roles', verifyToken, requireRolesAction(PERMISSIONS.SISTEMAS.ROLES_CREAR), async (req, res) => {
   try {
-    const { name, description, isSystem, permisoIds, userIds, ...legacyPermissions } = req.body;
-    
+    const { name, description, isSystem, permisoIds, userIds } = req.body;
+
     if (!name || name.trim() === '') {
       return res.status(400).json({ error: 'El nombre del rol es obligatorio.' });
     }
@@ -67,31 +65,34 @@ router.post('/roles', verifyToken, requireSistemasOrAdmin, async (req, res) => {
       return res.status(400).json({ error: `Ya existe un rol con el nombre "${cleanName}".` });
     }
 
+    let foundPerms = [];
+    if (Array.isArray(permisoIds) && permisoIds.length > 0) {
+      foundPerms = await prisma.permiso.findMany({
+        where: {
+          OR: [{ id: { in: permisoIds } }, { codigo: { in: permisoIds } }],
+        },
+        select: { id: true, codigo: true },
+      });
+    }
+
+    const legacyFlags = mapPermissionsToLegacyFlags(foundPerms.map((p) => p.codigo));
+
     const data = {
       name: cleanName,
       description: description || null,
       isSystem: !!isSystem,
-      ...legacyPermissions
+      ...legacyFlags,
     };
 
-    if (permisoIds && Array.isArray(permisoIds) && permisoIds.length > 0) {
-      const foundPerms = await prisma.permiso.findMany({
-        where: {
-          OR: [
-            { id: { in: permisoIds } },
-            { codigo: { in: permisoIds } }
-          ]
-        },
-        select: { id: true }
-      });
+    if (foundPerms.length > 0) {
       data.permisos = {
-        connect: foundPerms.map(p => ({ id: p.id }))
+        connect: foundPerms.map((p) => ({ id: p.id })),
       };
     }
 
-    if (userIds && Array.isArray(userIds) && userIds.length > 0) {
+    if (Array.isArray(userIds) && userIds.length > 0) {
       data.users = {
-        connect: userIds.map(id => ({ id }))
+        connect: userIds.map((id) => ({ id })),
       };
     }
 
@@ -100,8 +101,8 @@ router.post('/roles', verifyToken, requireSistemasOrAdmin, async (req, res) => {
       include: {
         _count: { select: { users: true, permisos: true } },
         permisos: true,
-        users: { select: { id: true, name: true, customId: true, email: true } }
-      }
+        users: { select: { id: true, name: true, customId: true, email: true } },
+      },
     });
 
     res.status(201).json(newRole);
@@ -112,23 +113,10 @@ router.post('/roles', verifyToken, requireSistemasOrAdmin, async (req, res) => {
 });
 
 // PUT actualizar estructura, permisos y colaboradores del rol
-router.put('/roles/:id', verifyToken, requireSistemasOrAdmin, async (req, res) => {
+router.put('/roles/:id', verifyToken, requireRolesAction(PERMISSIONS.SISTEMAS.ROLES_EDITAR), async (req, res) => {
   try {
     const { id: roleIdParam } = req.params;
-    const {
-      id,
-      name,
-      description,
-      userIds,
-      permisoIds,
-      _count,
-      users,
-      permisos,
-      createdAt,
-      updatedAt,
-      isSystem,
-      ...legacyPermissions
-    } = req.body;
+    const { name, description, userIds, permisoIds } = req.body;
 
     const existingRole = await prisma.role.findUnique({ where: { id: roleIdParam } });
     if (!existingRole) {
@@ -137,7 +125,6 @@ router.put('/roles/:id', verifyToken, requireSistemasOrAdmin, async (req, res) =
 
     const updateData = {
       description: description !== undefined ? description : undefined,
-      ...legacyPermissions
     };
 
     // No renombrar roles del sistema
@@ -145,30 +132,31 @@ router.put('/roles/:id', verifyToken, requireSistemasOrAdmin, async (req, res) =
       updateData.name = name.trim().toUpperCase();
     }
 
-    // Actualizar permisos vinculados
-    if (permisoIds && Array.isArray(permisoIds)) {
+    // Actualizar permisos vinculados y sincronizar banderas legacy para evitar residuos
+    if (Array.isArray(permisoIds)) {
       const foundPerms = await prisma.permiso.findMany({
         where: {
-          OR: [
-            { id: { in: permisoIds } },
-            { codigo: { in: permisoIds } }
-          ]
+          OR: [{ id: { in: permisoIds } }, { codigo: { in: permisoIds } }],
         },
-        select: { id: true }
+        select: { id: true, codigo: true },
       });
+
+      const legacyFlags = mapPermissionsToLegacyFlags(foundPerms.map((p) => p.codigo));
+      Object.assign(updateData, legacyFlags);
+
       updateData.permisos = {
-        set: foundPerms.map(p => ({ id: p.id }))
+        set: foundPerms.map((p) => ({ id: p.id })),
       };
     }
 
     // Actualizar usuarios vinculados
-    if (userIds && Array.isArray(userIds)) {
+    if (Array.isArray(userIds)) {
       updateData.users = {
-        set: userIds.map(uid => ({ id: uid }))
+        set: userIds.map((uid) => ({ id: uid })),
       };
     }
 
-    Object.keys(updateData).forEach(key => (updateData[key] === undefined) && delete updateData[key]);
+    Object.keys(updateData).forEach((key) => updateData[key] === undefined && delete updateData[key]);
 
     const updatedRole = await prisma.role.update({
       where: { id: roleIdParam },
@@ -176,8 +164,8 @@ router.put('/roles/:id', verifyToken, requireSistemasOrAdmin, async (req, res) =
       include: {
         _count: { select: { users: true, permisos: true } },
         permisos: true,
-        users: { select: { id: true, name: true, customId: true, email: true } }
-      }
+        users: { select: { id: true, name: true, customId: true, email: true } },
+      },
     });
 
     res.json(updatedRole);
@@ -188,18 +176,18 @@ router.put('/roles/:id', verifyToken, requireSistemasOrAdmin, async (req, res) =
 });
 
 // DELETE eliminar rol
-router.delete('/roles/:id', verifyToken, requireSistemasOrAdmin, async (req, res) => {
+router.delete('/roles/:id', verifyToken, requireRolesAction(PERMISSIONS.SISTEMAS.ROLES_ELIMINAR), async (req, res) => {
   try {
     const role = await prisma.role.findUnique({
       where: { id: req.params.id },
-      include: { _count: { select: { users: true } } }
+      include: { _count: { select: { users: true } } },
     });
 
     if (!role) return res.status(404).json({ error: 'Rol no encontrado.' });
     if (role.isSystem) return res.status(400).json({ error: 'No se pueden eliminar roles nativos del sistema.' });
     if (role._count.users > 0) {
-      return res.status(400).json({ 
-        error: `No se puede eliminar el rol porque tiene ${role._count.users} colaborador(es) asignado(s). Reasígnalos primero.` 
+      return res.status(400).json({
+        error: `No se puede eliminar el rol porque tiene ${role._count.users} colaborador(es) asignado(s). Reasígnalos primero.`,
       });
     }
 
@@ -212,28 +200,19 @@ router.delete('/roles/:id', verifyToken, requireSistemasOrAdmin, async (req, res
 });
 
 // =====================================================================
-// 2. RUTAS DE MÓDULOS, SUBMÓDULOS Y PERMISOS DINÁMICOS
+// 2. RUTAS DE MÓDULOS Y PERMISOS (ARQUITECTURA PLANA SIN SUBMÓDULOS)
 // =====================================================================
 
-// GET estructura completa del árbol de módulos, submódulos y permisos
+// GET todos los módulos con sus permisos directos
 router.get('/modules', verifyToken, async (req, res) => {
   try {
     const modules = await prisma.modulo.findMany({
-      orderBy: { orden: 'asc' },
+      orderBy: [{ orden: 'asc' }, { nombre: 'asc' }],
       include: {
-        submodulos: {
-          orderBy: { orden: 'asc' },
-          include: {
-            permisos: {
-              orderBy: { codigo: 'asc' }
-            }
-          }
-        },
         permisos: {
-          where: { submoduloId: null },
-          orderBy: { codigo: 'asc' }
-        }
-      }
+          orderBy: { codigo: 'asc' },
+        },
+      },
     });
     res.json(modules);
   } catch (error) {
@@ -242,15 +221,38 @@ router.get('/modules', verifyToken, async (req, res) => {
   }
 });
 
-// POST crear un nuevo módulo y su permiso maestro automático
-router.post('/modules', verifyToken, requireSistemasOrAdmin, async (req, res) => {
+// POST sincronizar catálogo oficial de 11 módulos y sus permisos en la BD (idempotente)
+router.post('/modules/sync-catalog', verifyToken, requireRolesAction(PERMISSIONS.SISTEMAS.ROLES_CREAR), async (req, res) => {
   try {
-    const { codigo, nombre, icono, orden } = req.body;
+    const summary = await syncModulesAndPermissionsCatalog(prisma);
+    const modules = await prisma.modulo.findMany({
+      orderBy: [{ orden: 'asc' }, { nombre: 'asc' }],
+      include: { permisos: { orderBy: { codigo: 'asc' } } },
+    });
+    res.json({
+      message: 'Catálogo de módulos y permisos sincronizado correctamente.',
+      summary,
+      modules,
+    });
+  } catch (error) {
+    console.error('Error al sincronizar catálogo:', error);
+    res.status(500).json({ error: error.message || 'Error al sincronizar catálogo' });
+  }
+});
+
+// POST crear un nuevo módulo y su permiso base automático "<codigo>.acceso"
+router.post('/modules', verifyToken, requireRolesAction(PERMISSIONS.SISTEMAS.ROLES_CREAR), async (req, res) => {
+  try {
+    const { codigo, nombre, icono, orden, activo } = req.body;
     if (!nombre || !codigo) {
       return res.status(400).json({ error: 'Nombre y código son obligatorios.' });
     }
 
     const cleanCodigo = codigo.trim().toLowerCase().replace(/[^a-z0-9]/g, '');
+    if (!cleanCodigo) {
+      return res.status(400).json({ error: 'El código debe contener letras o números.' });
+    }
+
     const existing = await prisma.modulo.findUnique({ where: { codigo: cleanCodigo } });
     if (existing) {
       return res.status(400).json({ error: `Ya existe un módulo con el código "${cleanCodigo}".` });
@@ -261,30 +263,29 @@ router.post('/modules', verifyToken, requireSistemasOrAdmin, async (req, res) =>
         codigo: cleanCodigo,
         nombre: nombre.trim(),
         icono: icono?.trim() || 'folder',
-        orden: orden !== undefined ? parseInt(orden) : 99
-      }
+        orden: orden !== undefined ? parseInt(orden, 10) : 99,
+        activo: activo !== undefined ? !!activo : true,
+      },
     });
 
-    // Auto-generar permiso raíz para el módulo: "acceso.<codigo>"
-    const permCodigo = `acceso.${cleanCodigo}`;
+    // Auto-generar permiso raíz del módulo: "<codigo>.acceso"
+    const permCodigo = `${cleanCodigo}.acceso`;
     const existingPerm = await prisma.permiso.findUnique({ where: { codigo: permCodigo } });
     if (!existingPerm) {
       await prisma.permiso.create({
         data: {
           codigo: permCodigo,
-          nombre: `Acceso al módulo de ${newModule.nombre}`,
-          descripcion: `Permite visualizar y navegar en el módulo ${newModule.nombre}`,
-          moduloId: newModule.id
-        }
+          nombre: `Acceso al módulo ${newModule.nombre}`,
+          descripcion: `Habilita el módulo ${newModule.nombre} en el menú lateral.`,
+          moduloId: newModule.id,
+          submoduloId: null,
+        },
       });
     }
 
     const completeModule = await prisma.modulo.findUnique({
       where: { id: newModule.id },
-      include: {
-        submodulos: { include: { permisos: true } },
-        permisos: true
-      }
+      include: { permisos: { orderBy: { codigo: 'asc' } } },
     });
 
     res.status(201).json(completeModule);
@@ -294,8 +295,8 @@ router.post('/modules', verifyToken, requireSistemasOrAdmin, async (req, res) =>
   }
 });
 
-// PUT actualizar módulo
-router.put('/modules/:id', verifyToken, requireSistemasOrAdmin, async (req, res) => {
+// PUT actualizar módulo (incluyendo activar/desactivar en sidebar)
+router.put('/modules/:id', verifyToken, requireRolesAction(PERMISSIONS.SISTEMAS.ROLES_EDITAR), async (req, res) => {
   try {
     const { nombre, icono, orden, activo } = req.body;
     const updated = await prisma.modulo.update({
@@ -303,13 +304,12 @@ router.put('/modules/:id', verifyToken, requireSistemasOrAdmin, async (req, res)
       data: {
         nombre: nombre ? nombre.trim() : undefined,
         icono: icono ? icono.trim() : undefined,
-        orden: orden !== undefined ? parseInt(orden) : undefined,
-        activo: activo !== undefined ? !!activo : undefined
+        orden: orden !== undefined ? parseInt(orden, 10) : undefined,
+        activo: activo !== undefined ? !!activo : undefined,
       },
       include: {
-        submodulos: { include: { permisos: true } },
-        permisos: true
-      }
+        permisos: { orderBy: { codigo: 'asc' } },
+      },
     });
     res.json(updated);
   } catch (error) {
@@ -318,8 +318,8 @@ router.put('/modules/:id', verifyToken, requireSistemasOrAdmin, async (req, res)
   }
 });
 
-// DELETE eliminar módulo (con sus submódulos y permisos en cascada)
-router.delete('/modules/:id', verifyToken, requireSistemasOrAdmin, async (req, res) => {
+// DELETE eliminar módulo (y sus permisos asociados en cascada)
+router.delete('/modules/:id', verifyToken, requireRolesAction(PERMISSIONS.SISTEMAS.ROLES_ELIMINAR), async (req, res) => {
   try {
     await prisma.modulo.delete({ where: { id: req.params.id } });
     res.status(204).send();
@@ -329,100 +329,14 @@ router.delete('/modules/:id', verifyToken, requireSistemasOrAdmin, async (req, r
   }
 });
 
-// POST crear un nuevo submódulo y su permiso automático
-router.post('/submodules', verifyToken, requireSistemasOrAdmin, async (req, res) => {
-  try {
-    const { moduloId, codigo, nombre, path, icono, orden } = req.body;
-    if (!moduloId || !nombre || !codigo || !path) {
-      return res.status(400).json({ error: 'Módulo padre, nombre, código y ruta (path) son requeridos.' });
-    }
-
-    const cleanCodigo = codigo.trim().toLowerCase().replace(/[^a-z0-9]/g, '');
-    const existing = await prisma.submodulo.findUnique({ where: { codigo: cleanCodigo } });
-    if (existing) {
-      return res.status(400).json({ error: `Ya existe un submódulo con el código "${cleanCodigo}".` });
-    }
-
-    const newSubmodule = await prisma.submodulo.create({
-      data: {
-        moduloId,
-        codigo: cleanCodigo,
-        nombre: nombre.trim(),
-        path: path.trim().replace(/^\//, ''),
-        icono: icono?.trim() || 'circle',
-        orden: orden !== undefined ? parseInt(orden) : 99
-      }
-    });
-
-    // Auto-generar permiso para el submódulo: "acceso.<codigo>"
-    const permCodigo = `acceso.${cleanCodigo}`;
-    const existingPerm = await prisma.permiso.findUnique({ where: { codigo: permCodigo } });
-    if (!existingPerm) {
-      await prisma.permiso.create({
-        data: {
-          codigo: permCodigo,
-          nombre: `Acceso a ${newSubmodule.nombre}`,
-          descripcion: `Permite ingresar a la pantalla de ${newSubmodule.nombre}`,
-          submoduloId: newSubmodule.id,
-          moduloId
-        }
-      });
-    }
-
-    const completeSubmodule = await prisma.submodulo.findUnique({
-      where: { id: newSubmodule.id },
-      include: { permisos: true, modulo: true }
-    });
-
-    res.status(201).json(completeSubmodule);
-  } catch (error) {
-    console.error('Error al crear submódulo:', error);
-    res.status(500).json({ error: error.message || 'Error al crear submódulo' });
-  }
-});
-
-// PUT actualizar submódulo
-router.put('/submodules/:id', verifyToken, requireSistemasOrAdmin, async (req, res) => {
-  try {
-    const { nombre, path, icono, orden, activo } = req.body;
-    const updated = await prisma.submodulo.update({
-      where: { id: req.params.id },
-      data: {
-        nombre: nombre ? nombre.trim() : undefined,
-        path: path ? path.trim().replace(/^\//, '') : undefined,
-        icono: icono ? icono.trim() : undefined,
-        orden: orden !== undefined ? parseInt(orden) : undefined,
-        activo: activo !== undefined ? !!activo : undefined
-      },
-      include: { permisos: true, modulo: true }
-    });
-    res.json(updated);
-  } catch (error) {
-    console.error('Error al actualizar submódulo:', error);
-    res.status(500).json({ error: error.message || 'Error al actualizar submódulo' });
-  }
-});
-
-// DELETE eliminar submódulo
-router.delete('/submodules/:id', verifyToken, requireSistemasOrAdmin, async (req, res) => {
-  try {
-    await prisma.submodulo.delete({ where: { id: req.params.id } });
-    res.status(204).send();
-  } catch (error) {
-    console.error('Error al eliminar submódulo:', error);
-    res.status(500).json({ error: 'Error al eliminar submódulo', details: error.message });
-  }
-});
-
 // GET todos los permisos disponibles
 router.get('/permissions', verifyToken, async (req, res) => {
   try {
     const permissions = await prisma.permiso.findMany({
       orderBy: { codigo: 'asc' },
       include: {
-        modulo: { select: { id: true, nombre: true, codigo: true } },
-        submodulo: { select: { id: true, nombre: true, codigo: true } }
-      }
+        modulo: { select: { id: true, nombre: true, codigo: true, icono: true } },
+      },
     });
     res.json(permissions);
   } catch (error) {
@@ -431,26 +345,18 @@ router.get('/permissions', verifyToken, async (req, res) => {
   }
 });
 
-// POST crear un permiso personalizado
-router.post('/permissions', verifyToken, requireSistemasOrAdmin, async (req, res) => {
+// POST crear un permiso asociado directamente a un módulo
+router.post('/permissions', verifyToken, requireRolesAction(PERMISSIONS.SISTEMAS.ROLES_CREAR), async (req, res) => {
   try {
-    const { codigo, nombre, descripcion, moduloId, submoduloId } = req.body;
+    const { codigo, nombre, descripcion, moduloId } = req.body;
     if (!codigo || !nombre) {
       return res.status(400).json({ error: 'Código y nombre del permiso son requeridos.' });
     }
-
-    let cleanCodigo = codigo.trim().toLowerCase();
-    if (!cleanCodigo.startsWith('acceso.') && !cleanCodigo.includes('.')) {
-      cleanCodigo = `acceso.${cleanCodigo}`;
+    if (!moduloId) {
+      return res.status(400).json({ error: 'Debes seleccionar el módulo al que pertenece el permiso.' });
     }
 
-    let finalModuloId = moduloId || null;
-    let finalSubmoduloId = submoduloId || null;
-    if (finalSubmoduloId && !finalModuloId) {
-      const sub = await prisma.submodulo.findUnique({ where: { id: finalSubmoduloId } });
-      if (sub) finalModuloId = sub.moduloId;
-    }
-
+    const cleanCodigo = codigo.trim().toLowerCase().replace(/\s+/g, '.');
     const existing = await prisma.permiso.findUnique({ where: { codigo: cleanCodigo } });
     if (existing) {
       return res.status(400).json({ error: `Ya existe un permiso con el código "${cleanCodigo}".` });
@@ -461,13 +367,12 @@ router.post('/permissions', verifyToken, requireSistemasOrAdmin, async (req, res
         codigo: cleanCodigo,
         nombre: nombre.trim(),
         descripcion: descripcion?.trim() || null,
-        moduloId: finalModuloId,
-        submoduloId: finalSubmoduloId
+        moduloId,
+        submoduloId: null,
       },
       include: {
         modulo: true,
-        submodulo: true
-      }
+      },
     });
 
     res.status(201).json(newPermiso);
@@ -477,8 +382,29 @@ router.post('/permissions', verifyToken, requireSistemasOrAdmin, async (req, res
   }
 });
 
-// DELETE eliminar un permiso personalizado
-router.delete('/permissions/:id', verifyToken, requireSistemasOrAdmin, async (req, res) => {
+// PUT actualizar un permiso
+router.put('/permissions/:id', verifyToken, requireRolesAction(PERMISSIONS.SISTEMAS.ROLES_EDITAR), async (req, res) => {
+  try {
+    const { nombre, descripcion, moduloId } = req.body;
+    const updated = await prisma.permiso.update({
+      where: { id: req.params.id },
+      data: {
+        nombre: nombre ? nombre.trim() : undefined,
+        descripcion: descripcion !== undefined ? (descripcion?.trim() || null) : undefined,
+        moduloId: moduloId || undefined,
+        submoduloId: null,
+      },
+      include: { modulo: true },
+    });
+    res.json(updated);
+  } catch (error) {
+    console.error('Error al actualizar permiso:', error);
+    res.status(500).json({ error: error.message || 'Error al actualizar permiso' });
+  }
+});
+
+// DELETE eliminar un permiso
+router.delete('/permissions/:id', verifyToken, requireRolesAction(PERMISSIONS.SISTEMAS.ROLES_ELIMINAR), async (req, res) => {
   try {
     await prisma.permiso.delete({ where: { id: req.params.id } });
     res.status(204).send();
@@ -489,18 +415,15 @@ router.delete('/permissions/:id', verifyToken, requireSistemasOrAdmin, async (re
 });
 
 // =====================================================================
-// 3. ASIGNACIÓN DIRECTA DE ROLES A COLABORADORES
+// 3. ASIGNACIÓN DE ROLES Y PERMISOS DIRECTOS A COLABORADORES
 // =====================================================================
 
-// GET todos los colaboradores para asignación de roles
+// GET todos los colaboradores para asignación de roles/permisos
 router.get('/collaborators', verifyToken, async (req, res) => {
   try {
     const collaborators = await prisma.user.findMany({
       where: {
-        OR: [
-          { type: 'COLABORADOR' },
-          { role: { not: 'CLIENTE' } }
-        ]
+        OR: [{ type: 'COLABORADOR' }, { role: { not: 'CLIENTE' } }],
       },
       select: {
         id: true,
@@ -511,18 +434,19 @@ router.get('/collaborators', verifyToken, async (req, res) => {
         role: true,
         type: true,
         store: { select: { id: true, name: true } },
+        empleado: { select: { id: true, puesto: true } },
         roles: {
           include: {
             permisos: {
-              select: { id: true, codigo: true, nombre: true }
-            }
-          }
+              select: { id: true, codigo: true, nombre: true, moduloId: true },
+            },
+          },
         },
         permisos: {
-          select: { id: true, codigo: true, nombre: true }
-        }
+          select: { id: true, codigo: true, nombre: true, moduloId: true },
+        },
       },
-      orderBy: { name: 'asc' }
+      orderBy: { name: 'asc' },
     });
     res.json(collaborators);
   } catch (error) {
@@ -532,31 +456,28 @@ router.get('/collaborators', verifyToken, async (req, res) => {
 });
 
 // PUT actualizar roles y permisos directos asignados a un colaborador
-router.put('/users/:id/roles', verifyToken, requireSistemasOrAdmin, async (req, res) => {
+router.put('/users/:id/roles', verifyToken, requireRolesAction(PERMISSIONS.SISTEMAS.ROLES_EDITAR), async (req, res) => {
   try {
     const { id } = req.params;
     const { roleIds, permisoIds } = req.body;
 
     const updateData = {};
 
-    if (roleIds && Array.isArray(roleIds)) {
+    if (Array.isArray(roleIds)) {
       updateData.roles = {
-        set: roleIds.map(rid => ({ id: rid }))
+        set: roleIds.map((rid) => ({ id: rid })),
       };
     }
 
-    if (permisoIds && Array.isArray(permisoIds)) {
+    if (Array.isArray(permisoIds)) {
       const foundPerms = await prisma.permiso.findMany({
         where: {
-          OR: [
-            { id: { in: permisoIds } },
-            { codigo: { in: permisoIds } }
-          ]
+          OR: [{ id: { in: permisoIds } }, { codigo: { in: permisoIds } }],
         },
-        select: { id: true }
+        select: { id: true },
       });
       updateData.permisos = {
-        set: foundPerms.map(p => ({ id: p.id }))
+        set: foundPerms.map((p) => ({ id: p.id })),
       };
     }
 
@@ -571,11 +492,11 @@ router.put('/users/:id/roles', verifyToken, requireSistemasOrAdmin, async (req, 
         role: true,
         roles: {
           include: {
-            permisos: { select: { id: true, codigo: true, nombre: true } }
-          }
+            permisos: { select: { id: true, codigo: true, nombre: true } },
+          },
         },
-        permisos: { select: { id: true, codigo: true, nombre: true } }
-      }
+        permisos: { select: { id: true, codigo: true, nombre: true } },
+      },
     });
 
     res.json(updatedUser);
@@ -586,7 +507,7 @@ router.put('/users/:id/roles', verifyToken, requireSistemasOrAdmin, async (req, 
 });
 
 // PUT actualizar exclusivamente permisos directos de un colaborador
-router.put('/users/:id/permissions', verifyToken, requireSistemasOrAdmin, async (req, res) => {
+router.put('/users/:id/permissions', verifyToken, requireRolesAction(PERMISSIONS.SISTEMAS.ROLES_EDITAR), async (req, res) => {
   try {
     const { id } = req.params;
     const { permisoIds } = req.body;
@@ -597,21 +518,17 @@ router.put('/users/:id/permissions', verifyToken, requireSistemasOrAdmin, async 
 
     const foundPerms = await prisma.permiso.findMany({
       where: {
-        OR: [
-          { id: { in: permisoIds } },
-          { codigo: { in: permisoIds } }
-        ]
+        OR: [{ id: { in: permisoIds } }, { codigo: { in: permisoIds } }],
       },
-      select: { id: true }
+      select: { id: true },
     });
-    const pIds = foundPerms.map(p => p.id);
 
     const updatedUser = await prisma.user.update({
       where: { id },
       data: {
         permisos: {
-          set: pIds.map(pid => ({ id: pid }))
-        }
+          set: foundPerms.map((p) => ({ id: p.id })),
+        },
       },
       select: {
         id: true,
@@ -621,11 +538,11 @@ router.put('/users/:id/permissions', verifyToken, requireSistemasOrAdmin, async 
         role: true,
         roles: {
           include: {
-            permisos: { select: { id: true, codigo: true, nombre: true } }
-          }
+            permisos: { select: { id: true, codigo: true, nombre: true } },
+          },
         },
-        permisos: { select: { id: true, codigo: true, nombre: true } }
-      }
+        permisos: { select: { id: true, codigo: true, nombre: true } },
+      },
     });
 
     res.json(updatedUser);

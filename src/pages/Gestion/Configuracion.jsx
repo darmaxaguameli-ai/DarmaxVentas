@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { useGestion } from './context/GestionContext';
 import { useAuth } from '../../context/AuthContext';
+import { PERMISSIONS } from '../../constants/permissions';
 import Swal from 'sweetalert2'; // Importar SweetAlert2
 import ManageFranchisesStores from './components/ManageFranchisesStores';
 import ManageSaleProducts from './components/ManageSaleProducts';
@@ -30,13 +31,12 @@ import {
 // Main Configuration Component
 // ====================================================================
 const Configuracion = () => {
-    const { user, hasPermission } = useAuth();
+    const { isAdmin, hasPermission } = useAuth();
 
     // Verificación de permisos granular
-    const isAdmin = user?.roles?.some(r => r.name?.toUpperCase() === 'ADMIN') || user?.role === 'ADMIN';
-    const canAccessBaseConfig = isAdmin || hasPermission('acceso.configuracionbase') || hasPermission('canAccessConfig');
-    const canAccessFondo = isAdmin || canAccessBaseConfig || hasPermission('acceso.configuracion.fondo');
-    const canAccessArticulosVenta = isAdmin || canAccessBaseConfig || hasPermission('acceso.articulosventa') || hasPermission('canAccessArticulosVenta');
+    const canAccessBaseConfig = isAdmin || hasPermission(PERMISSIONS.ADMINISTRACION.CONFIGURACION);
+    const canAccessFondo = isAdmin || canAccessBaseConfig || hasPermission(PERMISSIONS.ADMINISTRACION.CONFIGURACION_FONDO);
+    const canAccessArticulosVenta = isAdmin || canAccessBaseConfig || hasPermission(PERMISSIONS.ADMINISTRACION.ARTICULOS_VENTA);
 
     const [activeTab, setActiveTab] = useState(() => {
         if (canAccessArticulosVenta) return 'saleProducts';

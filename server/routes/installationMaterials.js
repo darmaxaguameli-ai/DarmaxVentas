@@ -2,6 +2,23 @@ const express = require('express');
 const router = express.Router();
 const prisma = require('../lib/prisma');
 const { verifyToken, requirePermission } = require('../middleware/auth');
+const { PERMISSIONS } = require('../constants/permissions');
+
+const INSTALL_MATERIAL_CREATE = [
+  PERMISSIONS.INGENIERIA.INVENTARIO_CREAR,
+  PERMISSIONS.INGENIERIA.INSTALACION_CREAR,
+  PERMISSIONS.ADMINISTRACION.CONFIGURACION_CREAR,
+];
+const INSTALL_MATERIAL_EDIT = [
+  PERMISSIONS.INGENIERIA.INVENTARIO_EDITAR,
+  PERMISSIONS.INGENIERIA.INSTALACION_EDITAR,
+  PERMISSIONS.ADMINISTRACION.CONFIGURACION_EDITAR,
+];
+const INSTALL_MATERIAL_DELETE = [
+  PERMISSIONS.INGENIERIA.INVENTARIO_ELIMINAR,
+  PERMISSIONS.INGENIERIA.INSTALACION_ELIMINAR,
+  PERMISSIONS.ADMINISTRACION.CONFIGURACION_ELIMINAR,
+];
 const crypto = require('crypto');
 
 // Función auxiliar para generar un ID tipo cuid/hex si no se usa cuid nativo
@@ -97,7 +114,7 @@ router.get('/installation-materials', verifyToken, async (req, res) => {
 // ====================================================================
 // 2. POST: Registrar nuevo material de instalación
 // ====================================================================
-router.post('/installation-materials', verifyToken, requirePermission(['canAccessInstallation', 'canAccessInventory', 'acceso.inventarioparainstalacion', 'acceso.inventarioglobal', 'canAccessConfig']), async (req, res) => {
+router.post('/installation-materials', verifyToken, requirePermission(INSTALL_MATERIAL_CREATE), async (req, res) => {
   try {
     await ensureTable();
 
@@ -165,7 +182,7 @@ router.post('/installation-materials', verifyToken, requirePermission(['canAcces
 // ====================================================================
 // 3. POST BULK: Carga Masiva de Materiales de Instalación
 // ====================================================================
-router.post('/installation-materials/bulk', verifyToken, requirePermission(['canAccessInstallation', 'canAccessInventory', 'acceso.inventarioparainstalacion']), async (req, res) => {
+router.post('/installation-materials/bulk', verifyToken, requirePermission(INSTALL_MATERIAL_CREATE), async (req, res) => {
   try {
     await ensureTable();
 
@@ -235,7 +252,7 @@ router.post('/installation-materials/bulk', verifyToken, requirePermission(['can
 // ====================================================================
 // 4. PUT: Actualizar material de instalación
 // ====================================================================
-router.put('/installation-materials/:id', verifyToken, requirePermission(['canAccessInstallation', 'canAccessInventory', 'acceso.inventarioparainstalacion', 'acceso.inventarioglobal', 'canAccessConfig']), async (req, res) => {
+router.put('/installation-materials/:id', verifyToken, requirePermission(INSTALL_MATERIAL_EDIT), async (req, res) => {
   try {
     await ensureTable();
 
@@ -305,7 +322,7 @@ router.put('/installation-materials/:id', verifyToken, requirePermission(['canAc
 // ====================================================================
 // 5. DELETE: Eliminar material de instalación
 // ====================================================================
-router.delete('/installation-materials/:id', verifyToken, requirePermission(['canAccessInstallation', 'canAccessInventory', 'acceso.inventarioparainstalacion', 'acceso.inventarioglobal', 'canAccessConfig']), async (req, res) => {
+router.delete('/installation-materials/:id', verifyToken, requirePermission(INSTALL_MATERIAL_DELETE), async (req, res) => {
   try {
     await ensureTable();
 
@@ -338,7 +355,7 @@ router.get('/installation-categories', verifyToken, async (req, res) => {
   }
 });
 
-router.post('/installation-categories', verifyToken, requirePermission(['canAccessInstallation', 'canAccessInventory', 'acceso.inventarioparainstalacion', 'acceso.inventarioglobal', 'canAccessConfig']), async (req, res) => {
+router.post('/installation-categories', verifyToken, requirePermission(INSTALL_MATERIAL_CREATE), async (req, res) => {
   try {
     await ensureTable();
     const { name } = req.body;
@@ -361,7 +378,7 @@ router.post('/installation-categories', verifyToken, requirePermission(['canAcce
   }
 });
 
-router.delete('/installation-categories/:id', verifyToken, requirePermission(['canAccessInstallation', 'canAccessInventory', 'acceso.inventarioparainstalacion', 'acceso.inventarioglobal', 'canAccessConfig']), async (req, res) => {
+router.delete('/installation-categories/:id', verifyToken, requirePermission(INSTALL_MATERIAL_DELETE), async (req, res) => {
   try {
     await ensureTable();
     const { id } = req.params;
@@ -391,7 +408,7 @@ router.delete('/installation-categories/:id', verifyToken, requirePermission(['c
   }
 });
 
-router.post('/installation-categories/batch-delete', verifyToken, requirePermission(['canAccessInstallation', 'canAccessInventory', 'acceso.inventarioparainstalacion', 'acceso.inventarioglobal', 'canAccessConfig']), async (req, res) => {
+router.post('/installation-categories/batch-delete', verifyToken, requirePermission(INSTALL_MATERIAL_DELETE), async (req, res) => {
   try {
     await ensureTable();
     const { ids } = req.body;

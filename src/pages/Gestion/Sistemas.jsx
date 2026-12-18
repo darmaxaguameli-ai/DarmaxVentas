@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useAuth } from '../../context/AuthContext';
+import { PERMISSIONS } from '../../constants/permissions';
 import { useNotification } from './context/NotificationContext';
 import apiClient, { createNotification } from '../../api/apiClient';
 import Swal from 'sweetalert2';
@@ -185,7 +186,7 @@ const Sistemas = () => {
     const { user: authUser, hasPermission } = useAuth();
     const { addNotification } = useNotification();
 
-    // Detección exhaustiva de Jefe vs Colaborador (soporta superusuario, permisos dinámicos RBAC v2, roles nombrados y booleanos legacy)
+    // Detección precisa de Jefe vs Colaborador basada en permisos reales (sistemas.proyectos.jefe)
     const isRealJefe = useMemo(() => {
         if (!authUser) return false;
 
@@ -194,68 +195,25 @@ const Sistemas = () => {
                         authUser?.roles?.some(r => r.name?.toUpperCase() === 'ADMIN');
         if (isAdmin) return true;
 
-        // 2. Permisos explícitos o equivalentes de Jefe / Encargado de Sistemas
-        if (
-            hasPermission('proyectosactividades.jefe') ||
-            hasPermission('acceso.proyectosactividades.jefe') ||
-            hasPermission('canManageSistemas')
-        ) {
-            return true;
-        }
-
-        // 3. Verificación directa en el objeto authUser
-        if (authUser?.canManageSistemas) return true;
-
-        // 4. Verificación en la lista de roles del usuario (nombres o booleanos)
-        if (Array.isArray(authUser?.roles)) {
-            const hasJefeRole = authUser.roles.some(r => {
-                if (r.canManageSistemas) return true;
-                const roleName = (r.name || '').toUpperCase().trim();
-                return (
-                    roleName === 'JEFE' ||
-                    roleName === 'JEFE DE SISTEMAS' ||
-                    roleName.includes('JEFE') ||
-                    roleName.includes('LIDER') ||
-                    roleName.includes('ENCARGADO') ||
-                    roleName.includes('COORDINADOR') ||
-                    roleName.includes('DIRECTOR') ||
-                    roleName.includes('GERENTE')
-                );
-            });
-            if (hasJefeRole) return true;
-        }
-
-        // 5. Verificación en el string de rol legado
-        const legacyRoleName = (authUser?.role || '').toUpperCase().trim();
-        if (
-            legacyRoleName === 'JEFE' ||
-            legacyRoleName.includes('JEFE') ||
-            legacyRoleName.includes('LIDER') ||
-            legacyRoleName.includes('ENCARGADO')
-        ) {
-            return true;
-        }
-
-        return false;
+        // 2. Permiso explícito de Jefe / Encargado de Sistemas
+        return hasPermission(PERMISSIONS.SISTEMAS.PROYECTOS_JEFE);
     }, [authUser, hasPermission]);
 
-    // Helper para determinar si un colaborador de la lista es Jefe / Encargado
+    // Helper para determinar si un colaborador de la lista tiene permiso de Jefe / Encargado
     const isUserJefe = useCallback((u) => {
         if (!u) return false;
         if (u.role === 'ADMIN' || (u.roles || []).some(r => r.name?.toUpperCase() === 'ADMIN')) return true;
-        if (u.canManageSistemas || (u.roles || []).some(r => r.canManageSistemas)) return true;
-        const hasJefeRole = (u.roles || []).some(r => {
-            const n = (r.name || '').toUpperCase();
-            return n === 'JEFE' || n.includes('JEFE') || n.includes('LIDER') || n.includes('ENCARGADO') || n.includes('DIRECTOR');
-        });
-        if (hasJefeRole) return true;
-        const hasJefePerm = (u.permisos || []).some(p => {
-            const c = typeof p === 'string' ? p : p?.codigo;
-            return c === 'proyectosactividades.jefe' || c === 'acceso.proyectosactividades.jefe';
-        });
-        if (hasJefePerm) return true;
-        const uRole = (u.role || '').toUpperCase();
-        return uRole.includes('JEFE') || uRole.includes('LIDER') || uRole.includes('ENCARGADO');
+        const jefeCodes = new Set([
+            PERMISSIONS.SISTEMAS.PROYECTOS_JEFE,
+            'proyectosactividades.jefe',
+            'acceso.proyectosactividades.jefe',
+        ]);
+        const hasDirect = (u.permisos || []).some(p => jefeCodes.has(typeof p === 'string' ? p : p?.codigo));
+        if (hasDirect) return true;
+        const hasFromRole = (u.roles || []).some(r =>
+            (r.permisos || []).some(p => jefeCodes.has(typeof p === 'string' ? p : p?.codigo))
+        );
+        return hasFromRole;
     }, []);
 
     // Helper para obtener el título legible del rol de cualquier colaborador

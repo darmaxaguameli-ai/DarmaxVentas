@@ -414,16 +414,14 @@ export const updateRole = (id, data) => apiClient.put(`/roles/${id}`, data).then
 export const deleteRole = (id) => apiClient.delete(`/roles/${id}`).then(res => res.data);
 
 export const fetchModules = () => apiClient.get('/modules').then(res => res.data);
+export const syncModulesCatalog = () => apiClient.post('/modules/sync-catalog').then(res => res.data);
 export const createModule = (data) => apiClient.post('/modules', data).then(res => res.data);
 export const updateModule = (id, data) => apiClient.put(`/modules/${id}`, data).then(res => res.data);
 export const deleteModule = (id) => apiClient.delete(`/modules/${id}`).then(res => res.data);
 
-export const createSubmodule = (data) => apiClient.post('/submodules', data).then(res => res.data);
-export const updateSubmodule = (id, data) => apiClient.put(`/submodules/${id}`, data).then(res => res.data);
-export const deleteSubmodule = (id) => apiClient.delete(`/submodules/${id}`).then(res => res.data);
-
 export const fetchPermissions = () => apiClient.get('/permissions').then(res => res.data);
 export const createPermission = (data) => apiClient.post('/permissions', data).then(res => res.data);
+export const updatePermission = (id, data) => apiClient.put(`/permissions/${id}`, data).then(res => res.data);
 export const deletePermission = (id) => apiClient.delete(`/permissions/${id}`).then(res => res.data);
 
 export const fetchCollaborators = () => apiClient.get('/collaborators').then(res => res.data);

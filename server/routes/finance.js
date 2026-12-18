@@ -2,9 +2,20 @@ const express = require('express');
 const router = express.Router();
 const prisma = require('../lib/prisma');
 const { verifyToken, requirePermission } = require('../middleware/auth');
+const { PERMISSIONS, allCrud } = require('../constants/permissions');
+
+const FINANCE_READ = [
+  ...allCrud('finanzas.tesoreria'),
+  ...allCrud('finanzas.compras'),
+  ...allCrud('finanzas.contabilidad'),
+  PERMISSIONS.RESUMEN.ACCESO,
+];
+const FINANCE_CREATE = [PERMISSIONS.FINANZAS.TESORERIA_CREAR, PERMISSIONS.FINANZAS.COMPRAS_CREAR];
+const FINANCE_EDIT = [PERMISSIONS.FINANZAS.TESORERIA_EDITAR, PERMISSIONS.FINANZAS.COMPRAS_EDITAR];
+const FINANCE_DELETE = [PERMISSIONS.FINANZAS.TESORERIA_ELIMINAR, PERMISSIONS.FINANZAS.COMPRAS_ELIMINAR];
 
 // --- INCOMES ---
-router.get('/incomes', verifyToken, requirePermission('canAccessFinances'), async (req, res) => {
+router.get('/incomes', verifyToken, requirePermission(FINANCE_READ), async (req, res) => {
   try {
     const { role, id } = req.user;
     const where = {};
@@ -20,7 +31,7 @@ router.get('/incomes', verifyToken, requirePermission('canAccessFinances'), asyn
   }
 });
 
-router.post('/incomes', verifyToken, requirePermission('canAccessFinances'), async (req, res) => {
+router.post('/incomes', verifyToken, requirePermission(FINANCE_CREATE), async (req, res) => {
   try {
     const { description, amount, date, storeId } = req.body;
     const income = await prisma.ingreso.create({
@@ -37,7 +48,7 @@ router.post('/incomes', verifyToken, requirePermission('canAccessFinances'), asy
   }
 });
 
-router.put('/incomes/:id', verifyToken, requirePermission('canAccessFinances'), async (req, res) => {
+router.put('/incomes/:id', verifyToken, requirePermission(FINANCE_EDIT), async (req, res) => {
   try {
     const { description, amount, date, storeId } = req.body;
     const income = await prisma.ingreso.update({
@@ -55,7 +66,7 @@ router.put('/incomes/:id', verifyToken, requirePermission('canAccessFinances'), 
   }
 });
 
-router.delete('/incomes/:id', verifyToken, requirePermission('canAccessFinances'), async (req, res) => {
+router.delete('/incomes/:id', verifyToken, requirePermission(FINANCE_DELETE), async (req, res) => {
   try {
     await prisma.ingreso.delete({ where: { id: req.params.id } });
     res.status(204).send();
@@ -65,7 +76,7 @@ router.delete('/incomes/:id', verifyToken, requirePermission('canAccessFinances'
 });
 
 // --- EXPENSES ---
-router.get('/expenses', verifyToken, requirePermission('canAccessFinances'), async (req, res) => {
+router.get('/expenses', verifyToken, requirePermission(FINANCE_READ), async (req, res) => {
   try {
     const { role, id } = req.user;
     const where = {};
@@ -81,7 +92,7 @@ router.get('/expenses', verifyToken, requirePermission('canAccessFinances'), asy
   }
 });
 
-router.post('/expenses', verifyToken, requirePermission('canAccessFinances'), async (req, res) => {
+router.post('/expenses', verifyToken, requirePermission(FINANCE_CREATE), async (req, res) => {
   try {
     const { description, amount, date, storeId } = req.body;
     const expense = await prisma.gasto.create({
@@ -98,7 +109,7 @@ router.post('/expenses', verifyToken, requirePermission('canAccessFinances'), as
   }
 });
 
-router.put('/expenses/:id', verifyToken, requirePermission('canAccessFinances'), async (req, res) => {
+router.put('/expenses/:id', verifyToken, requirePermission(FINANCE_EDIT), async (req, res) => {
   try {
     const { description, amount, date, storeId } = req.body;
     const expense = await prisma.gasto.update({
@@ -116,7 +127,7 @@ router.put('/expenses/:id', verifyToken, requirePermission('canAccessFinances'),
   }
 });
 
-router.delete('/expenses/:id', verifyToken, requirePermission('canAccessFinances'), async (req, res) => {
+router.delete('/expenses/:id', verifyToken, requirePermission(FINANCE_DELETE), async (req, res) => {
   try {
     await prisma.gasto.delete({ where: { id: req.params.id } });
     res.status(204).send();
@@ -131,7 +142,7 @@ router.get('/cash-drawer/active', verifyToken, async (req, res) => {
   try {
     // Check if user has either POS or Delivery access to see active session
     const user = req.fullUser;
-    const hasAccess = user.role === 'ADMIN' || user.roles.some(r => r.canAccessPOS || r.canAccessDelivery);
+    const hasAccess = req.isAdmin || req.hasPermission([PERMISSIONS.ENTORNOS.POS, PERMISSIONS.ENTORNOS.REPARTIDOR]);
     if (!hasAccess) return res.status(403).json({ error: 'No tienes permiso para gestionar la caja.' });
 
     const userId = req.user.id;
@@ -150,7 +161,7 @@ router.get('/cash-drawer/active', verifyToken, async (req, res) => {
 router.post('/cash-drawer/start', verifyToken, async (req, res) => {
     try {
         const user = req.fullUser;
-        const hasAccess = user.role === 'ADMIN' || user.roles.some(r => r.canAccessPOS || r.canAccessDelivery);
+        const hasAccess = req.isAdmin || req.hasPermission([PERMISSIONS.ENTORNOS.POS, PERMISSIONS.ENTORNOS.REPARTIDOR]);
         if (!hasAccess) return res.status(403).json({ error: 'No tienes permiso para iniciar caja.' });
 
         const userId = req.user.id;

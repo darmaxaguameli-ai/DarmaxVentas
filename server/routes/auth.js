@@ -9,6 +9,7 @@ const { getResetPasswordEmailTemplate, getVerificationEmailTemplate } = require(
 const axios = require('axios');
 const rateLimit = require('express-rate-limit');
 const { syncDatabaseSchema } = require('../utils/dbSync');
+const { resolveUserPermissions } = require('../constants/permissions');
 
 // Limitador de seguridad para intentos de login
 const isRateLimitDisabled = process.env.DISABLE_RATE_LIMIT === 'true';
@@ -54,7 +55,28 @@ router.post('/login', authLimiter, async (req, res) => {
       { expiresIn: '8h' }
     );
     const { password: _, ...userWithoutPassword } = user;
-    res.json({ user: userWithoutPassword, token });
+    const effectivePermissions = Array.from(resolveUserPermissions(user));
+
+    // Cargar módulos activos desde BD (si la tabla aún no existe o falla, devolver [])
+    let activeModules = [];
+    try {
+      activeModules = await prisma.modulo.findMany({
+        where: { activo: true },
+        orderBy: { orden: 'asc' },
+        select: { id: true, codigo: true, nombre: true, icono: true, orden: true, activo: true },
+      });
+    } catch (modErr) {
+      console.warn('Aviso: no se pudieron cargar módulos activos en login:', modErr.message);
+    }
+
+    res.json({
+      user: {
+        ...userWithoutPassword,
+        effectivePermissions,
+      },
+      activeModules,
+      token,
+    });
   } catch (error) {
     console.error("CRITICAL LOGIN ERROR:", error);
     res.status(500).json({ error: 'Error en el servidor.', details: error.message });
