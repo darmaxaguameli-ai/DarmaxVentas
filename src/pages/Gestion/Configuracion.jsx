@@ -8,6 +8,7 @@ import ManageSaleProducts from './components/ManageSaleProducts';
 import { BACKGROUND_PRESETS } from './components/GestionBackgroundSelector';
 import { updateBackgroundPreference } from '../../api/apiClient';
 import { triggerHaptic } from '../../utils/haptics';
+import DraggableBottomSheet from '../../components/common/DraggableBottomSheet';
 import { 
     FaPlus, 
     FaEdit, 
@@ -418,9 +419,19 @@ const ManageWaterTypes = () => {
 const WaterTypeModal = ({ itemToEdit, onSave, onClose }) => {
     const [name, setName] = useState(itemToEdit?.name || '');
     return (
-        <div className="fixed inset-0 bg-black bg-opacity-50 z-50 flex justify-center items-center">
-            <div className="bg-white dark:bg-gray-800 p-6 rounded-lg w-full max-w-md">
-                <h3 className="text-lg font-bold mb-4">{itemToEdit ? 'Editar' : 'Agregar'} Tipo de Agua</h3>
+        <DraggableBottomSheet
+            isOpen={true}
+            onClose={onClose}
+            expandable={false}
+            showHandleClose={true}
+            maxWidth="max-w-md"
+            sheetClassName="bg-white dark:bg-gray-800"
+        >
+            <div className="p-6 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))] overflow-y-auto overscroll-contain">
+                <div className="flex items-center justify-between mb-4">
+                    <h3 className="text-lg font-bold">{itemToEdit ? 'Editar' : 'Agregar'} Tipo de Agua</h3>
+                    <button type="button" onClick={onClose} className="hidden sm:flex p-1.5 text-gray-400 hover:text-gray-600 dark:hover:text-white rounded-xl" aria-label="Cerrar"><FaTimes /></button>
+                </div>
                 <form onSubmit={(e) => { e.preventDefault(); onSave({ name }); }}>
                     <input type="text" value={name} onChange={(e) => setName(e.target.value)} className="input-style w-full mb-4" placeholder="Nombre (ej. Alcalina)" required />
                     <div className="flex justify-end gap-2">
@@ -429,7 +440,7 @@ const WaterTypeModal = ({ itemToEdit, onSave, onClose }) => {
                     </div>
                 </form>
             </div>
-        </div>
+        </DraggableBottomSheet>
     );
 };
 
@@ -545,9 +556,19 @@ const ServicePriceModal = ({ itemToEdit, waterTypes, jugBrands, onSave, onClose 
     };
 
     return (
-        <div className="fixed inset-0 bg-black bg-opacity-50 z-50 flex justify-center items-center p-4">
-            <div className="bg-white dark:bg-gray-800 p-6 rounded-lg w-full max-w-lg">
-                <h3 className="text-lg font-bold mb-4">{itemToEdit ? 'Editar' : 'Agregar'} Precio de Servicio</h3>
+        <DraggableBottomSheet
+            isOpen={true}
+            onClose={onClose}
+            expandable={true}
+            showHandleClose={true}
+            maxWidth="max-w-lg"
+            sheetClassName="bg-white dark:bg-gray-800"
+        >
+            <div className="p-5 sm:p-6 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))] overflow-y-auto overscroll-contain flex-1">
+                <div className="flex items-center justify-between mb-4">
+                    <h3 className="text-lg font-bold">{itemToEdit ? 'Editar' : 'Agregar'} Precio de Servicio</h3>
+                    <button type="button" onClick={onClose} className="hidden sm:flex p-1.5 text-gray-400 hover:text-gray-600 dark:hover:text-white rounded-xl" aria-label="Cerrar"><FaTimes /></button>
+                </div>
                 <form onSubmit={handleSubmit} className="space-y-4">
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
@@ -599,7 +620,7 @@ const ServicePriceModal = ({ itemToEdit, waterTypes, jugBrands, onSave, onClose 
                     </div>
                 </form>
             </div>
-        </div>
+        </DraggableBottomSheet>
     );
 };
 
@@ -1107,10 +1128,15 @@ const JugBrandModal = ({ itemToEdit, capProducts, nextOrder = 1, onSave, onClose
     };
 
     return (
-        <div className="fixed inset-0 bg-black/60 backdrop-blur-xs z-[9999] flex justify-center items-center p-3 sm:p-4 overflow-y-auto">
-            <div className="bg-white dark:bg-gray-800 rounded-3xl w-full max-w-2xl shadow-2xl border border-gray-100 dark:border-gray-700/80 overflow-hidden my-auto max-h-[92vh] flex flex-col">
+        <DraggableBottomSheet
+            isOpen={true}
+            onClose={onClose}
+            expandable={true}
+            maxWidth="max-w-2xl"
+            sheetClassName="bg-white dark:bg-gray-800"
+        >
                 {/* Modal Header */}
-                <div className="px-6 py-5 border-b border-gray-100 dark:border-gray-700/60 flex items-center justify-between bg-gray-50/50 dark:bg-gray-800/50 shrink-0">
+                <div className="px-5 sm:px-6 py-4 sm:py-5 border-b border-gray-100 dark:border-gray-700/60 flex items-center justify-between bg-gray-50/50 dark:bg-gray-800/50 shrink-0">
                     <div>
                         <h3 className="text-lg sm:text-xl font-black text-gray-900 dark:text-white tracking-tight">
                             {itemToEdit ? `Editar Marca: ${itemToEdit.name}` : 'Registrar Marca de Garrafón'}
@@ -1492,7 +1518,7 @@ const JugBrandModal = ({ itemToEdit, capProducts, nextOrder = 1, onSave, onClose
                     </div>
 
                     {/* Footer Actions */}
-                    <div className="flex items-center justify-end gap-3 pt-4 border-t border-gray-100 dark:border-gray-700/60 shrink-0">
+                    <div className="flex items-center justify-end gap-3 pt-4 pb-[max(0.5rem,env(safe-area-inset-bottom,0px))] border-t border-gray-100 dark:border-gray-700/60 shrink-0">
                         <button 
                             type="button" 
                             onClick={onClose} 
@@ -1509,8 +1535,7 @@ const JugBrandModal = ({ itemToEdit, capProducts, nextOrder = 1, onSave, onClose
                         </button>
                     </div>
                 </form>
-            </div>
-        </div>
+        </DraggableBottomSheet>
     );
 };
 

@@ -243,12 +243,21 @@ const ShowcaseMap = () => {
 
         if (formValues) {
             try {
-                if (inst) await updateShowcaseInstallation(inst.id, formValues);
-                else await createShowcaseInstallation(formValues);
+                if (inst) {
+                    const updated = await updateShowcaseInstallation(inst.id, formValues);
+                    setInstallations(prev => prev.map(item => item.id === inst.id ? { ...item, ...(updated || formValues) } : item));
+                } else {
+                    const created = await createShowcaseInstallation(formValues);
+                    if (created?.id) {
+                        setInstallations(prev => [created, ...prev]);
+                        setSelectedId(created.id);
+                    } else {
+                        const fresh = await fetchShowcaseInstallations();
+                        setInstallations(fresh || []);
+                    }
+                }
                 
                 toast.success(inst ? "Punto actualizado" : "Punto creado correctamente");
-                didLoad.current = false;
-                loadData();
             } catch (error) {
                 console.error("Error saving point:", error);
                 Swal.fire('Error', 'No se pudo guardar la ubicación', 'error');
@@ -272,10 +281,9 @@ const ShowcaseMap = () => {
         if (result.isConfirmed) {
             try {
                 await deleteShowcaseInstallation(id);
-                toast.success("Ubicación eliminada");
+                setInstallations(prev => prev.filter(item => item.id !== id));
                 setSelectedId(null);
-                didLoad.current = false;
-                loadData();
+                toast.success("Ubicación eliminada");
             } catch (error) {
                 Swal.fire('Error', 'No se pudo eliminar', 'error');
             }

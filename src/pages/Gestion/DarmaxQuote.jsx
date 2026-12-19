@@ -7,6 +7,7 @@ import Swal from "sweetalert2";
 import DatePicker from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
 import "@/date-picker.css"; // Estilos personalizados para el DatePicker
+import DraggableBottomSheet from "../../components/common/DraggableBottomSheet";
 
 const todayMX = () => {
   return new Date();
@@ -40,16 +41,21 @@ const InputGroup = ({ label, value, onChange, onBlur, placeholder, type = "text"
 
 const ResultsModal = ({ results, isLoading, title, onClose, onSelect, onDelete }) => {
   return (
-    <div className="fixed inset-0 bg-black/40 backdrop-blur-sm flex items-end sm:items-center justify-center z-[9999] p-0 sm:p-4">
-      <div className="bg-white dark:bg-gray-900 rounded-t-3xl sm:rounded-2xl shadow-2xl w-full max-w-2xl max-h-[85vh] overflow-hidden flex flex-col animate-in slide-in-from-bottom duration-300">
-        <div className="p-4 border-b border-gray-100 dark:border-gray-800 flex justify-between items-center">
+    <DraggableBottomSheet
+      isOpen={true}
+      onClose={onClose}
+      expandable={true}
+      maxWidth="max-w-2xl"
+      sheetClassName="bg-white dark:bg-gray-900"
+    >
+        <div className="p-4 border-b border-gray-100 dark:border-gray-800 flex justify-between items-center shrink-0">
             <h2 className="text-lg font-black text-gray-800 dark:text-white uppercase tracking-tight">{title || "Cotizaciones Encontradas"}</h2>
             <button onClick={onClose} className="p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-full transition-colors">
                 <span className="material-symbols-outlined text-gray-400">close</span>
             </button>
         </div>
         
-        <div className="overflow-y-auto flex-1 p-4 custom-scrollbar">
+        <div className="overflow-y-auto overscroll-contain flex-1 p-4 custom-scrollbar">
             {isLoading ? (
                 <div className="flex flex-col items-center justify-center py-12">
                     <div className="w-8 h-8 border-4 border-primary border-t-transparent rounded-full animate-spin mb-4"></div>
@@ -112,7 +118,7 @@ const ResultsModal = ({ results, isLoading, title, onClose, onSelect, onDelete }
             )}
         </div>
         
-        <div className="p-4 bg-gray-50 dark:bg-gray-800/50 border-t border-gray-100 dark:border-gray-800">
+        <div className="p-4 pb-[max(1rem,env(safe-area-inset-bottom,0px))] bg-gray-50 dark:bg-gray-800/50 border-t border-gray-100 dark:border-gray-800 shrink-0">
             <button
                 onClick={onClose}
                 className="w-full bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-200 py-3 rounded-xl font-bold border border-gray-200 dark:border-gray-700 active:scale-95 transition-all text-sm"
@@ -120,8 +126,7 @@ const ResultsModal = ({ results, isLoading, title, onClose, onSelect, onDelete }
                 Cerrar
             </button>
         </div>
-      </div>
-    </div>
+    </DraggableBottomSheet>
   );
 };
 
@@ -567,7 +572,7 @@ export default function DarmaxQuote() {
   };
 
   return (
-    <div className="flex flex-col h-full overflow-hidden">
+    <div className="flex flex-col lg:h-full lg:overflow-hidden">
         {showResultsModal && (
           <ResultsModal 
             results={searchResults}
@@ -578,35 +583,47 @@ export default function DarmaxQuote() {
             onDelete={handleDeleteQuote}
           />
         )}
-        {/* Cuadro de Cabecera: Título, Subtítulo y Acciones */}
-        <div className="p-5 sm:p-6 bg-white/90 dark:bg-gray-800/90 backdrop-blur-xl rounded-3xl shadow-xs border border-gray-100 dark:border-gray-700/80 mb-5 sm:mb-6 flex flex-col xl:flex-row justify-between items-start xl:items-center gap-5 transition-all duration-200">
-            <div className="space-y-1 min-w-0">
-                <h1 className="text-xl sm:text-2xl lg:text-3xl font-black text-gray-900 dark:text-white tracking-tight leading-tight truncate">
-                    Cotizador Darmax
-                </h1>
-                <p className="text-xs sm:text-sm text-gray-500 dark:text-gray-400 font-medium leading-relaxed">
-                    Genera, administra y exporta cotizaciones oficiales en PDF y WhatsApp
-                </p>
+        {/* Cabecera compacta en móvil (hace scroll natural con la página) y fija en escritorio */}
+        <div className="p-3.5 sm:p-5 bg-white/90 dark:bg-gray-800/90 backdrop-blur-xl rounded-2xl sm:rounded-3xl shadow-xs border border-gray-100 dark:border-gray-700/80 mb-4 sm:mb-5 flex flex-col xl:flex-row justify-between items-stretch xl:items-center gap-3 sm:gap-4 shrink-0 transition-all duration-200">
+            <div className="flex items-center justify-between gap-2 min-w-0">
+                <div className="min-w-0">
+                    <h1 className="text-lg sm:text-2xl font-black text-gray-900 dark:text-white tracking-tight leading-tight truncate">
+                        Cotizador Darmax
+                    </h1>
+                    <p className="hidden sm:block text-xs sm:text-sm text-gray-500 dark:text-gray-400 font-medium leading-snug truncate">
+                        Genera, administra y exporta cotizaciones oficiales en PDF y WhatsApp
+                    </p>
+                </div>
+                {savedQuote && (
+                    <span className="sm:hidden shrink-0 px-2.5 py-1 rounded-full text-[11px] font-black bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800">
+                        #{String(savedQuote.folio).padStart(4, '0')}
+                    </span>
+                )}
             </div>
-            <div className="flex flex-wrap items-center gap-2.5 w-full xl:w-auto">
+
+            {/* Acciones: barra horizontal compacta en móvil (1 sola fila), wrap limpio en escritorio */}
+            <div className="flex items-center gap-2 overflow-x-auto pb-0.5 -mx-1 px-1 sm:mx-0 sm:px-0 sm:pb-0 sm:flex-wrap [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
                 <button
+                    type="button"
                     onClick={handleNewQuote}
-                    className="flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-2xl font-bold transition-all active:scale-95 text-xs sm:text-sm bg-gray-100/80 dark:bg-gray-700/60 text-gray-700 dark:text-gray-200 hover:bg-gray-200/80 dark:hover:bg-gray-700 border border-gray-200/60 dark:border-gray-600/50 shadow-2xs"
+                    className="shrink-0 flex items-center justify-center gap-1.5 px-3 py-2 sm:px-3.5 sm:py-2.5 rounded-xl sm:rounded-2xl font-bold transition-all active:scale-95 text-xs sm:text-sm bg-gray-100/80 dark:bg-gray-700/60 text-gray-700 dark:text-gray-200 hover:bg-gray-200/80 dark:hover:bg-gray-700 border border-gray-200/60 dark:border-gray-600/50 shadow-2xs"
                 >
-                    <span className="material-symbols-outlined text-lg">add_circle</span>
+                    <span className="material-symbols-outlined text-base sm:text-lg">add_circle</span>
                     <span>Nuevo</span>
                 </button>
                 <button
+                    type="button"
                     onClick={handleOpenFolioList}
-                    className="flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-2xl font-bold transition-all active:scale-95 text-xs sm:text-sm bg-gray-100/80 dark:bg-gray-700/60 text-gray-700 dark:text-gray-200 hover:bg-gray-200/80 dark:hover:bg-gray-700 border border-gray-200/60 dark:border-gray-600/50 shadow-2xs"
+                    className="shrink-0 flex items-center justify-center gap-1.5 px-3 py-2 sm:px-3.5 sm:py-2.5 rounded-xl sm:rounded-2xl font-bold transition-all active:scale-95 text-xs sm:text-sm bg-gray-100/80 dark:bg-gray-700/60 text-gray-700 dark:text-gray-200 hover:bg-gray-200/80 dark:hover:bg-gray-700 border border-gray-200/60 dark:border-gray-600/50 shadow-2xs"
                 >
-                    <span className="material-symbols-outlined text-lg">list_alt</span>
-                    <span>Ver Folios</span>
+                    <span className="material-symbols-outlined text-base sm:text-lg">list_alt</span>
+                    <span>Folios</span>
                 </button>
                 <button
+                    type="button"
                     onClick={handleSaveQuote}
                     disabled={isSaving}
-                    className={`flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-2xl font-bold transition-all active:scale-95 text-xs sm:text-sm border shadow-2xs ${
+                    className={`shrink-0 flex items-center justify-center gap-1.5 px-3 py-2 sm:px-3.5 sm:py-2.5 rounded-xl sm:rounded-2xl font-bold transition-all active:scale-95 text-xs sm:text-sm border shadow-2xs ${
                         savedQuote 
                         ? "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800" 
                         : "bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700/60 border-gray-200/80 dark:border-gray-700/80"
@@ -616,44 +633,45 @@ export default function DarmaxQuote() {
                         "..."
                     ) : savedQuote ? (
                         <>
-                            <span className="material-symbols-outlined text-lg text-emerald-600 dark:text-emerald-400">check</span>
+                            <span className="material-symbols-outlined text-base sm:text-lg text-emerald-600 dark:text-emerald-400">check</span>
                             <span className="truncate">Folio {String(savedQuote.folio).padStart(4, '0')}</span>
                         </>
                     ) : (
                         <>
-                            <span className="material-symbols-outlined text-lg">save</span>
+                            <span className="material-symbols-outlined text-base sm:text-lg">save</span>
                             <span>Guardar</span>
                         </>
                     )}
                 </button>
 
                 <button
+                    type="button"
                     onClick={() => handleSendWhatsApp(pdfData)}
-                    className="flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-2xl font-bold transition-all active:scale-95 text-xs sm:text-sm bg-[#25D366] text-white hover:bg-[#128C7E] shadow-sm shadow-[#25D366]/20"
+                    className="shrink-0 flex items-center justify-center gap-1.5 px-3 py-2 sm:px-3.5 sm:py-2.5 rounded-xl sm:rounded-2xl font-bold transition-all active:scale-95 text-xs sm:text-sm bg-[#25D366] text-white hover:bg-[#128C7E] shadow-sm shadow-[#25D366]/20"
                     title="Enviar por WhatsApp"
                 >
-                    <span className="material-symbols-outlined text-lg">send</span>
+                    <span className="material-symbols-outlined text-base sm:text-lg">send</span>
                     <span>WhatsApp</span>
                 </button>
                 <PDFDownloadLink
                     document={doc}
                     fileName={`Cotizacion-DarmaxAgua-${form.cliente.nombre || "cliente"}-${savedQuote?.folio ? String(savedQuote.folio).padStart(4, '0') : "Borrador"}.pdf`}
-                    className="flex items-center justify-center gap-2 bg-primary hover:bg-primary-dark active:bg-primary-dark text-white active:text-white px-4 py-2.5 rounded-2xl font-bold shadow-md shadow-primary/25 transition-all active:scale-95 text-xs sm:text-sm text-center select-none touch-none"
+                    className="shrink-0 flex items-center justify-center gap-1.5 bg-primary hover:bg-primary-dark active:bg-primary-dark text-white active:text-white px-3.5 py-2 sm:px-4 sm:py-2.5 rounded-xl sm:rounded-2xl font-bold shadow-md shadow-primary/25 transition-all active:scale-95 text-xs sm:text-sm text-center select-none"
                     style={{ WebkitTapHighlightColor: 'transparent' }}
                 >
                     {({ loading }) => (
-                        <div className="flex items-center gap-2 text-white">
-                            <span className="material-symbols-outlined text-lg">download</span>
-                            <span className="font-bold">{loading ? "..." : "Descargar PDF"}</span>
+                        <div className="flex items-center gap-1.5 text-white">
+                            <span className="material-symbols-outlined text-base sm:text-lg">download</span>
+                            <span className="font-bold">{loading ? "..." : "PDF"}</span>
                         </div>
                     )}
                 </PDFDownloadLink>
             </div>
         </div>
 
-        <div className="flex flex-col lg:flex-row gap-6 h-full overflow-hidden">
-            {/* Formulario (Izquierda) */}
-            <div className="w-full lg:w-1/2 overflow-y-auto custom-scrollbar pr-1 sm:pr-2 pb-24 lg:pb-20">
+        <div className="flex flex-col lg:flex-row gap-4 sm:gap-6 lg:flex-1 lg:min-h-0 lg:overflow-hidden">
+            {/* Formulario (En móvil ocupa todo el flujo de scroll natural; en desktop scroll independiente) */}
+            <div className="w-full lg:w-1/2 lg:overflow-y-auto custom-scrollbar lg:pr-2 pb-6 lg:pb-20">
                 <div className="space-y-4 sm:space-y-6">
                     
                     {/* Tarjeta: Datos Generales */}

@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { MdClose, MdStorefront, MdLocalShipping, MdLocationOn } from 'react-icons/md';
+import DraggableBottomSheet from '../../components/common/DraggableBottomSheet';
 
 const DeliveryModal = ({ isOpen, onClose, onSave, initialData, customer }) => {
   const [method, setMethod] = useState('mostrador');
@@ -60,10 +61,14 @@ const DeliveryModal = ({ isOpen, onClose, onSave, initialData, customer }) => {
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex justify-center items-center p-4 animate-in fade-in duration-200">
-      <div className="bg-white dark:bg-gray-800 rounded-[2rem] shadow-2xl w-full max-w-lg overflow-hidden flex flex-col max-h-[90vh]">
-        
-        <div className="p-6 border-b border-gray-100 dark:border-gray-700 flex items-center justify-between">
+    <DraggableBottomSheet
+      isOpen={isOpen}
+      onClose={onClose}
+      expandable={true}
+      maxWidth="max-w-lg"
+      sheetClassName="bg-white dark:bg-gray-800 sm:rounded-[2rem]"
+    >
+        <div className="p-5 sm:p-6 border-b border-gray-100 dark:border-gray-700 flex items-center justify-between shrink-0">
             <div>
                 <h3 className="text-xl font-black text-gray-800 dark:text-white uppercase tracking-tight">Opciones de Entrega</h3>
                 <p className="text-xs text-gray-500 font-bold uppercase">Logística del Pedido</p>
@@ -202,8 +207,7 @@ const DeliveryModal = ({ isOpen, onClose, onSave, initialData, customer }) => {
               </button>
             </div>
         </div>
-      </div>
-    </div>
+    </DraggableBottomSheet>
   );
 };
 

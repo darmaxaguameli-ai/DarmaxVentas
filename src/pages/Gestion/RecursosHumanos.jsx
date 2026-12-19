@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { useGestion } from './context/GestionContext';
 import Organigrama from './components/Organigrama';
 import EmpleadoModal from './components/EmpleadoModal';
+import DraggableBottomSheet from '../../components/common/DraggableBottomSheet';
 import { 
     fetchNominas, generarNomina, pagarNomina,
     fetchContableEmpresas, fetchContableBancos 
@@ -37,28 +38,8 @@ const StatCard = ({ icon, title, value, subtitle, iconColor = "text-primary", ic
     </div>
 );
 
-// Modal de Expediente Laboral (Estilo Bottom-Sheet nativo con gestos y píldora central)
+// Modal de Expediente Laboral (Draggable & Expandable Bottom Sheet)
 const ExpedienteModal = ({ empleado, onClose, onEdit, allStores = [] }) => {
-    const [isExpanded, setIsExpanded] = useState(false);
-    const [touchStartY, setTouchStartY] = useState(0);
-
-    const handleTouchStart = (e) => {
-        setTouchStartY(e.touches[0].clientY);
-    };
-
-    const handleTouchEnd = (e) => {
-        const diff = e.changedTouches[0].clientY - touchStartY;
-        if (diff > 45) {
-            onClose();
-        } else if (diff < -40 && !isExpanded) {
-            setIsExpanded(true);
-        }
-    };
-
-    const handlePillClick = () => {
-        setIsExpanded(!isExpanded);
-    };
-
     if (!empleado) return null;
 
     const storeName = empleado.user?.store?.name || empleado.store?.name || 
@@ -67,43 +48,15 @@ const ExpedienteModal = ({ empleado, onClose, onEdit, allStores = [] }) => {
 
     const formattedSueldo = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' }).format(empleado.sueldo || 0);
 
-    return createPortal(
-        <div 
-            className="fixed inset-0 z-[9999] bg-black/75 backdrop-blur-md flex items-end sm:items-center justify-center p-0 sm:p-4 animate-fade-in"
-            onClick={(e) => {
-                if (e.target === e.currentTarget) onClose();
-            }}
+    return (
+        <DraggableBottomSheet
+            isOpen={true}
+            onClose={onClose}
+            expandable={true}
+            maxWidth="max-w-2xl"
+            showHandleClose={true}
+            className="dark:bg-gray-850"
         >
-            <div 
-                className={`bg-white dark:bg-gray-850 rounded-t-3xl sm:rounded-3xl w-full max-w-2xl shadow-2xl border-t sm:border border-gray-200/80 dark:border-gray-700/80 flex flex-col overflow-hidden transition-all duration-300 ease-out ${
-                    isExpanded ? 'h-[96dvh] max-h-[96dvh] sm:max-h-[88vh]' : 'max-h-[85dvh] sm:max-h-[88vh]'
-                }`}
-                onClick={(e) => e.stopPropagation()}
-            >
-                {/* Cabecera interactiva táctil para móvil */}
-                <div 
-                    className="w-full pt-3 pb-2 flex flex-col items-center justify-center sm:hidden select-none touch-manipulation cursor-grab active:cursor-grabbing flex-shrink-0 bg-transparent"
-                    onTouchStart={handleTouchStart}
-                    onTouchEnd={handleTouchEnd}
-                >
-                    <button 
-                        type="button"
-                        onClick={handlePillClick}
-                        className="group flex flex-col items-center justify-center px-8 py-1 active:scale-95 focus:outline-none touch-manipulation"
-                        aria-label={isExpanded ? "Reducir y bajar modal" : "Abrir más el modal"}
-                    >
-                        <div 
-                            className={`h-1.5 rounded-full transition-all duration-300 ease-out ${
-                                isExpanded 
-                                    ? 'bg-primary dark:bg-blue-400 w-16 shadow-xs' 
-                                    : 'bg-gray-300 dark:bg-gray-600 group-hover:bg-gray-400 dark:group-hover:bg-gray-500 w-12'
-                            }`} 
-                        />
-                        <span className="text-[9px] font-bold text-gray-400 dark:text-gray-500 mt-1 uppercase tracking-wider transition-colors group-hover:text-gray-600 dark:group-hover:text-gray-300">
-                            {isExpanded ? 'Toca o desliza para bajar' : 'Toca para abrir más'}
-                        </span>
-                    </button>
-                </div>
 
                 {/* Cabecera del Modal */}
                 <div className="px-5 py-4 sm:px-6 sm:py-5 border-b border-gray-100 dark:border-gray-800 bg-gradient-to-r from-slate-50 via-white to-blue-50/40 dark:from-gray-900 dark:via-gray-850 dark:to-blue-950/20 flex items-start justify-between gap-3 flex-shrink-0">
@@ -285,9 +238,7 @@ const ExpedienteModal = ({ empleado, onClose, onEdit, allStores = [] }) => {
                         </Link>
                     </div>
                 </div>
-            </div>
-        </div>,
-        document.body
+        </DraggableBottomSheet>
     );
 };
 

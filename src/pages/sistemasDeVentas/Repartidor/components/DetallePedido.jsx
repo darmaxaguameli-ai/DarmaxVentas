@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
-import { createPortal } from 'react-dom';
 import SignaturePad from './SignaturePad';
+import DraggableBottomSheet from '../../../../components/common/DraggableBottomSheet';
 import { MdPhone, MdNavigation, MdReceipt, MdPerson, MdCheckCircle, MdEdit, MdClose, MdLocationOn } from 'react-icons/md';
 
 const DetailSection = ({ title, icon: Icon, children }) => (
@@ -186,23 +186,25 @@ const DetallePedido = ({ order, onUpdateOrder }) => {
           </div>
         </DetailSection>
 
-        {/* Signature Area (Portal to Body) */}
-        {showSignature && !isDelivered && createPortal(
-          <div className="fixed inset-0 z-[5000] bg-black/60 backdrop-blur-md flex items-end sm:items-center justify-center p-0 sm:p-4 animate-in fade-in duration-200">
-             <div className="bg-white dark:bg-gray-900 w-full sm:max-w-lg rounded-t-2xl sm:rounded-2xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh] animate-in slide-in-from-bottom-10 sm:zoom-in-95 duration-300">
-                <div className="p-4 border-b border-gray-100 dark:border-gray-800 flex justify-between items-center bg-gray-50/50 dark:bg-gray-800/50">
-                    <h3 className="font-black text-lg text-gray-800 dark:text-white uppercase tracking-wide">Firma de Recibido</h3>
-                    <button onClick={() => setShowSignature(false)} className="p-2 hover:bg-gray-200 rounded-full dark:hover:bg-gray-700 dark:text-gray-400 transition-colors">
-                        <MdClose className="text-2xl" />
-                    </button>
-                </div>
-                <div className="p-4 sm:p-6 bg-white dark:bg-gray-900">
-                    <SignaturePad onSave={handleSaveSignature} onCancel={() => setShowSignature(false)} />
-                </div>
-             </div>
-          </div>,
-          document.body // Target: Body
-        )}
+        {/* Signature Area */}
+        <DraggableBottomSheet
+          isOpen={showSignature && !isDelivered}
+          onClose={() => setShowSignature(false)}
+          expandable={false}
+          zIndex="z-[5000]"
+          maxWidth="max-w-lg"
+          sheetClassName="bg-white dark:bg-gray-900"
+        >
+          <div className="p-4 border-b border-gray-100 dark:border-gray-800 flex justify-between items-center bg-gray-50/50 dark:bg-gray-800/50 shrink-0">
+              <h3 className="font-black text-lg text-gray-800 dark:text-white uppercase tracking-wide">Firma de Recibido</h3>
+              <button onClick={() => setShowSignature(false)} className="p-2 hover:bg-gray-200 rounded-full dark:hover:bg-gray-700 dark:text-gray-400 transition-colors">
+                  <MdClose className="text-2xl" />
+              </button>
+          </div>
+          <div className="p-4 sm:p-6 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))] bg-white dark:bg-gray-900 overflow-y-auto overscroll-contain">
+              <SignaturePad onSave={handleSaveSignature} onCancel={() => setShowSignature(false)} />
+          </div>
+        </DraggableBottomSheet>
 
         {isDelivered && (
           <div className="p-6 rounded-xl bg-green-50 dark:bg-green-900/20 border border-green-100 dark:border-green-800 text-center animate-fade-in my-6">

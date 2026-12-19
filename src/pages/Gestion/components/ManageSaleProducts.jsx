@@ -1,13 +1,13 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { createPortal } from 'react-dom';
 import { useGestion } from '../context/GestionContext';
+import DraggableBottomSheet from '../../../components/common/DraggableBottomSheet';
 import { fetchProductCategories, createProductCategory, deleteProductCategory, deleteProductCategoriesBatch, deleteProductsBatch } from '../../../api/apiClient';
 import Swal from 'sweetalert2';
 import { toast } from 'sonner';
 import { triggerHaptic } from '../../../utils/haptics';
 
 const ManageSaleProducts = () => {
-    const { state, addProduct, updateProduct, deleteProduct, fetchManagementData } = useGestion();
+    const { state, addProduct, updateProduct, deleteProduct, removeProductsLocal } = useGestion();
     const { inventory = [], loading } = state;
 
     const [categories, setCategories] = useState([]);
@@ -164,15 +164,14 @@ const ManageSaleProducts = () => {
         if (result.isConfirmed) {
             try {
                 await deleteProductsBatch(selectedIds);
+                removeProductsLocal(selectedIds);
                 setSelectedIds([]);
-                if (fetchManagementData) await fetchManagementData();
                 toast.success(`${count} artículos eliminados con éxito del catálogo de venta`);
             } catch (error) {
                 console.error('Error al eliminar en lote:', error);
                 try {
                     await Promise.all(selectedIds.map(id => deleteProduct(id)));
                     setSelectedIds([]);
-                    if (fetchManagementData) await fetchManagementData();
                     toast.success(`${count} artículos eliminados con éxito del catálogo de venta`);
                 } catch (fallbackErr) {
                     Swal.fire('Error', 'Ocurrió un error al eliminar algunos artículos.', 'error');
@@ -780,11 +779,16 @@ const SaleProductModal = ({ isOpen, productToEdit, categories, onSave, onClose }
         });
     };
 
-    return createPortal(
-        <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-            <div className="bg-white dark:bg-gray-800 rounded-3xl w-full max-w-lg shadow-2xl border border-gray-100 dark:border-gray-700 flex flex-col max-h-[92vh] overflow-hidden">
+    return (
+        <DraggableBottomSheet
+            isOpen={true}
+            onClose={onClose}
+            expandable={true}
+            maxWidth="max-w-lg"
+            sheetClassName="bg-white dark:bg-gray-800"
+        >
                 {/* Modal Header */}
-                <div className="p-5 sm:p-6 border-b border-gray-100 dark:border-gray-700/80 flex justify-between items-center bg-gray-50/50 dark:bg-gray-900/30">
+                <div className="p-5 sm:p-6 border-b border-gray-100 dark:border-gray-700/80 flex justify-between items-center bg-gray-50/50 dark:bg-gray-900/30 shrink-0">
                     <div>
                         <h3 className="text-base sm:text-lg font-black text-gray-900 dark:text-white flex items-center gap-2">
                             <span className="material-symbols-outlined text-primary">
@@ -962,7 +966,7 @@ const SaleProductModal = ({ isOpen, productToEdit, categories, onSave, onClose }
                     </div>
 
                     {/* Botones de acción */}
-                    <div className="pt-4 border-t border-gray-100 dark:border-gray-700 flex gap-2 justify-end">
+                    <div className="pt-4 pb-[max(0.5rem,env(safe-area-inset-bottom,0px))] border-t border-gray-100 dark:border-gray-700 flex gap-2 justify-end">
                         <button
                             type="button"
                             onClick={onClose}
@@ -978,9 +982,7 @@ const SaleProductModal = ({ isOpen, productToEdit, categories, onSave, onClose }
                         </button>
                     </div>
                 </form>
-            </div>
-        </div>,
-        document.body
+        </DraggableBottomSheet>
     );
 };
 
@@ -1143,9 +1145,15 @@ const ManageCategoriesModal = ({ isOpen, categories = [], products = [], onClose
         }
     };
 
-    return createPortal(
-        <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-            <div className="bg-white dark:bg-gray-800 rounded-3xl w-full max-w-lg shadow-2xl border border-gray-100 dark:border-gray-700 p-6 space-y-5">
+    return (
+        <DraggableBottomSheet
+            isOpen={isOpen}
+            onClose={onClose}
+            expandable={true}
+            maxWidth="max-w-lg"
+            sheetClassName="bg-white dark:bg-gray-800"
+        >
+            <div className="p-5 sm:p-6 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))] space-y-5 overflow-y-auto overscroll-contain flex-1 custom-scrollbar">
                 <div className="flex items-start justify-between">
                     <div>
                         <h3 className="text-base sm:text-lg font-black text-gray-900 dark:text-white flex items-center gap-2">
@@ -1343,8 +1351,7 @@ const ManageCategoriesModal = ({ isOpen, categories = [], products = [], onClose
                     </button>
                 </div>
             </div>
-        </div>,
-        document.body
+        </DraggableBottomSheet>
     );
 };
 

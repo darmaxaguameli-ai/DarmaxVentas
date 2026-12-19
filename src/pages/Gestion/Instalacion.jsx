@@ -4,6 +4,7 @@ import { useGestion } from './context/GestionContext';
 import { useAuth } from '../../context/AuthContext';
 import { PERMISSIONS } from '../../constants/permissions';
 import { fetchInstallationMaterials } from '../../api/apiClient';
+import DraggableBottomSheet from '../../components/common/DraggableBottomSheet';
 import { 
     FaTools, FaPlus, FaTrash, FaEdit, FaEye, FaSearch, 
     FaBoxOpen, FaLayerGroup, FaTimes, FaSave, FaClipboardList,
@@ -260,14 +261,20 @@ const InstallationModelModal = ({ isOpen, onClose, modelToEdit, onSave, inventor
 
     if (!isOpen) return null;
 
-    return createPortal(
-        <div className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-sm">
-            <div className="bg-white dark:bg-gray-800 rounded-3xl shadow-2xl w-full max-w-5xl flex flex-col h-[95vh] sm:h-[90vh] overflow-hidden">
-                <div className="p-6 border-b dark:border-gray-700 flex justify-between items-center bg-gray-50/50 dark:bg-gray-900/20">
-                    <h2 className="text-xl font-black text-dark dark:text-white uppercase tracking-tight">
+    return (
+        <DraggableBottomSheet
+            isOpen={isOpen}
+            onClose={onClose}
+            expandable={true}
+            initialExpanded={false}
+            maxWidth="max-w-5xl"
+            className="dark:bg-gray-800"
+        >
+                <div className="px-5 py-3.5 sm:p-6 border-b dark:border-gray-700 flex justify-between items-center bg-gray-50/50 dark:bg-gray-900/20 flex-shrink-0">
+                    <h2 className="text-lg sm:text-xl font-black text-dark dark:text-white uppercase tracking-tight">
                         {modelToEdit ? 'Editar Ingeniería' : 'Nuevo Diseño'}
                     </h2>
-                    <button type="button" onClick={onClose} className="text-gray-400 hover:text-gray-600 dark:hover:text-white p-2 text-2xl leading-none">&times;</button>
+                    <button type="button" onClick={onClose} aria-label="Cerrar" className="w-10 h-10 rounded-full flex items-center justify-center text-gray-400 hover:text-gray-600 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-700 text-2xl leading-none">&times;</button>
                 </div>
 
                 <div className="flex-1 flex flex-col md:flex-row overflow-hidden">
@@ -327,14 +334,47 @@ const InstallationModelModal = ({ isOpen, onClose, modelToEdit, onSave, inventor
                             {/* Ensamblaje Modular - Solo para Modelos Vending */}
                             {!isModule && (
                                 <div className="space-y-4">
-                                    <h4 className="text-[11px] font-black text-primary uppercase tracking-widest flex items-center gap-2 italic"><FaPuzzlePiece /> Ensamblaje Modular (Drag & Drop)</h4>
+                                    <h4 className="text-xs font-black text-primary uppercase tracking-wider flex items-center gap-2 italic"><FaPuzzlePiece /> Ensamblaje Modular (Drag & Drop)</h4>
+
+                                    {/* Selector móvil de Módulos Reutilizables (en desktop aparece en el panel izquierdo) */}
+                                    <div className="md:hidden space-y-2.5 p-3.5 rounded-2xl bg-indigo-50/60 dark:bg-indigo-950/20 border border-indigo-100 dark:border-indigo-900/50">
+                                        <p className="text-[11px] font-black text-indigo-600 dark:text-indigo-300 uppercase tracking-wider">
+                                            Agregar Módulo Reutilizable
+                                        </p>
+                                        <input
+                                            type="text"
+                                            placeholder="Buscar módulo reutilizable..."
+                                            className="w-full px-3.5 py-2.5 bg-white dark:bg-gray-800 rounded-xl text-sm font-semibold outline-none border border-indigo-100 dark:border-gray-700 text-gray-900 dark:text-white"
+                                            value={moduleSearch}
+                                            onChange={e => setModuleSearch(e.target.value)}
+                                        />
+                                        {availableModules.length > 0 ? (
+                                            <div className="flex flex-wrap gap-2 max-h-36 overflow-y-auto pt-1">
+                                                {availableModules.map(mod => (
+                                                    <button
+                                                        key={mod.id}
+                                                        type="button"
+                                                        onClick={() => addModule(mod)}
+                                                        className="inline-flex items-center gap-1.5 px-3 py-2 bg-white dark:bg-gray-800 rounded-xl border border-indigo-200/80 dark:border-gray-700 text-xs font-bold text-gray-800 dark:text-gray-100 active:scale-95 transition-transform"
+                                                    >
+                                                        <FaPlus size={10} className="text-primary" />
+                                                        <span>{mod.name}</span>
+                                                        <span className="text-[11px] text-gray-400">({mod.materials?.length || 0})</span>
+                                                    </button>
+                                                ))}
+                                            </div>
+                                        ) : (
+                                            <p className="text-xs text-gray-400 italic">No hay más módulos disponibles para agregar.</p>
+                                        )}
+                                    </div>
+
                                     <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
                                         <div className="space-y-2">
                                             <SortableContext items={selectedModules.map(m => m.id)} strategy={verticalListSortingStrategy}>
                                                 {selectedModules.map((mod) => (
                                                     <SortableItem key={mod.id} id={mod.id} onRemove={() => removeModule(mod.id)}>
-                                                        <p className="text-[10px] font-black uppercase leading-none">{mod.name}</p>
-                                                        <p className="text-[8px] text-gray-400 font-bold uppercase mt-1">Módulo Integrado • {mod.materialCount} componentes</p>
+                                                        <p className="text-xs font-black uppercase leading-tight text-gray-900 dark:text-white">{mod.name}</p>
+                                                        <p className="text-[11px] text-gray-400 font-bold uppercase mt-1">Módulo Integrado • {mod.materialCount} componentes</p>
                                                     </SortableItem>
                                                 ))}
                                             </SortableContext>
@@ -384,21 +424,21 @@ const InstallationModelModal = ({ isOpen, onClose, modelToEdit, onSave, inventor
                                     {materials.map((m) => {
                                         const matId = m.materialId || m.productId || m.id;
                                         return (
-                                            <div key={matId} className="flex items-center gap-3 bg-gray-50 dark:bg-gray-900/40 p-3 rounded-2xl border border-gray-100 dark:border-gray-700 shadow-sm">
-                                                <p className="flex-1 text-[10px] font-black uppercase truncate leading-none text-gray-900 dark:text-white">{m.name}</p>
-                                                <div className="flex items-center gap-1 bg-white dark:bg-gray-800 rounded-lg p-1 border border-black/5 dark:border-gray-700">
+                                            <div key={matId} className="flex items-center gap-2.5 bg-gray-50 dark:bg-gray-900/40 p-3 rounded-2xl border border-gray-100 dark:border-gray-700 shadow-sm">
+                                                <p className="flex-1 text-xs font-black uppercase truncate leading-tight text-gray-900 dark:text-white">{m.name}</p>
+                                                <div className="flex items-center gap-1 bg-white dark:bg-gray-800 rounded-xl p-1 border border-black/5 dark:border-gray-700">
                                                     <input 
                                                         type="number" 
                                                         step="any" 
                                                         min="0"
                                                         value={m.quantity} 
                                                         onChange={(e) => updateMaterialField(matId, 'quantity', e.target.value)} 
-                                                        className="w-12 bg-transparent border-none py-0.5 text-[10px] font-black text-center focus:ring-0 text-gray-900 dark:text-white" 
+                                                        className="w-14 sm:w-12 bg-transparent border-none py-1 text-xs font-black text-center focus:ring-0 text-gray-900 dark:text-white" 
                                                     />
                                                     <select 
                                                         value={m.unit} 
                                                         onChange={(e) => updateMaterialField(matId, 'unit', e.target.value)} 
-                                                        className="bg-transparent border-none py-0.5 text-[9px] font-bold text-gray-400 outline-none focus:ring-0"
+                                                        className="bg-transparent border-none py-1 text-xs font-bold text-gray-500 outline-none focus:ring-0"
                                                     >
                                                         <option value="Pza">Pza</option>
                                                         <option value="Mts">Mts</option>
@@ -408,8 +448,8 @@ const InstallationModelModal = ({ isOpen, onClose, modelToEdit, onSave, inventor
                                                         <option value="Rollo">Rollo</option>
                                                     </select>
                                                 </div>
-                                                <button type="button" onClick={() => removeMaterial(matId)} className="p-1.5 text-gray-300 hover:text-red-500 transition-colors">
-                                                    <FaTrash size={10}/>
+                                                <button type="button" onClick={() => removeMaterial(matId)} aria-label="Quitar material" className="w-9 h-9 flex items-center justify-center rounded-xl text-gray-400 hover:text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors shrink-0">
+                                                    <FaTrash size={12}/>
                                                 </button>
                                             </div>
                                         );
@@ -418,21 +458,19 @@ const InstallationModelModal = ({ isOpen, onClose, modelToEdit, onSave, inventor
                             </div>
                         </div>
 
-                        <div className="p-6 border-t dark:border-gray-700 flex gap-3 bg-gray-50/50 dark:bg-gray-900/20">
-                            <button type="button" onClick={onClose} className="flex-1 py-4 bg-white dark:bg-gray-800 text-gray-500 font-black rounded-2xl uppercase tracking-widest text-[10px] border border-gray-200 dark:border-gray-700">Cancelar</button>
+                        <div className="p-4 sm:p-6 pb-[max(1rem,env(safe-area-inset-bottom,0px))] border-t dark:border-gray-700 flex gap-3 bg-gray-50/50 dark:bg-gray-900/20">
+                            <button type="button" onClick={onClose} className="flex-1 py-3.5 sm:py-4 bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 font-black rounded-2xl uppercase tracking-wider text-xs border border-gray-200 dark:border-gray-700">Cancelar</button>
                             <button 
                                 type="submit" 
                                 disabled={isSaving}
-                                className="flex-[2] py-4 bg-primary hover:bg-primary-dark text-white font-black rounded-2xl uppercase tracking-widest text-[10px] shadow-2xl shadow-primary/30 flex items-center justify-center gap-3 transition-colors disabled:opacity-50"
+                                className="flex-[2] py-3.5 sm:py-4 bg-primary hover:bg-primary-dark text-white font-black rounded-2xl uppercase tracking-wider text-xs shadow-xl shadow-primary/30 flex items-center justify-center gap-2.5 transition-colors disabled:opacity-50"
                             >
-                                <FaSave size={16} /> {isSaving ? 'Guardando...' : modelToEdit ? 'Guardar Cambios' : 'Registrar Diseño'}
+                                <FaSave size={15} /> {isSaving ? 'Guardando...' : modelToEdit ? 'Guardar Cambios' : 'Registrar Diseño'}
                             </button>
                         </div>
                     </form>
                 </div>
-            </div>
-        </div>,
-        document.body
+        </DraggableBottomSheet>
     );
 };
 
@@ -522,22 +560,27 @@ const ModelDetailsModal = ({ isOpen, onClose, model }) => {
 
     if (!isOpen || !model) return null;
 
-    return createPortal(
-        <div className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-sm">
-            <div className="bg-white dark:bg-gray-800 rounded-3xl shadow-2xl w-full max-w-4xl flex flex-col h-[95vh] sm:h-[90vh] overflow-hidden border border-gray-100 dark:border-gray-700">
-                <div className="p-6 border-b dark:border-gray-700 flex justify-between items-start bg-gray-50/50 dark:bg-gray-900/20 shrink-0">
-                    <div>
-                        <div className="flex flex-wrap items-center gap-3">
-                            <h2 className="text-2xl sm:text-3xl font-black text-dark dark:text-white uppercase tracking-tight leading-none">{model.name}</h2>
-                            <span className={`px-3 py-1 rounded-lg text-[8px] font-black uppercase tracking-widest ${model.isModule ? 'bg-indigo-100 text-indigo-600' : 'bg-blue-100 text-blue-600'}`}>
+    return (
+        <DraggableBottomSheet
+            isOpen={isOpen && !!model}
+            onClose={onClose}
+            expandable={true}
+            maxWidth="max-w-4xl"
+            className="dark:bg-gray-800"
+        >
+                <div className="px-5 py-3.5 sm:p-6 border-b dark:border-gray-700 flex justify-between items-start gap-3 bg-gray-50/50 dark:bg-gray-900/20 shrink-0">
+                    <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2.5">
+                            <h2 className="text-xl sm:text-3xl font-black text-dark dark:text-white uppercase tracking-tight leading-tight">{model.name}</h2>
+                            <span className={`px-3 py-1 rounded-lg text-[11px] font-black uppercase tracking-wider ${model.isModule ? 'bg-indigo-100 text-indigo-600' : 'bg-blue-100 text-blue-600'}`}>
                                 {model.isModule ? 'Módulo' : 'Paquete'}
                             </span>
                         </div>
-                        <p className="text-[10px] text-gray-400 font-bold uppercase tracking-[0.2em] mt-2 italic">Análisis de Estructura de Materiales</p>
+                        <p className="text-[11px] text-gray-400 font-bold uppercase tracking-wider mt-1.5 italic">Análisis de Estructura de Materiales</p>
                     </div>
-                    <div className="flex gap-2">
-                        <button onClick={generatePDF} className="bg-primary hover:bg-primary-dark text-white p-3 rounded-2xl shadow-lg shadow-primary/20 transition-colors flex items-center gap-2 text-[10px] font-black uppercase"><FaDownload /> Descargar PDF</button>
-                        <button onClick={onClose} className="text-gray-400 hover:text-gray-600 dark:hover:text-white transition-colors p-2 text-2xl font-light">&times;</button>
+                    <div className="flex items-center gap-2 shrink-0">
+                        <button onClick={generatePDF} className="bg-primary hover:bg-primary-dark text-white px-3.5 py-2.5 sm:p-3 rounded-2xl shadow-lg shadow-primary/20 transition-colors flex items-center gap-2 text-xs font-black uppercase"><FaDownload /> <span className="hidden sm:inline">Descargar</span> PDF</button>
+                        <button onClick={onClose} aria-label="Cerrar" className="w-10 h-10 rounded-full flex items-center justify-center text-gray-400 hover:text-gray-600 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors text-2xl font-light">&times;</button>
                     </div>
                 </div>
 
@@ -606,12 +649,10 @@ const ModelDetailsModal = ({ isOpen, onClose, model }) => {
                     </div>
                 </div>
 
-                <div className="p-6 bg-gray-50 dark:bg-gray-900/40 border-t dark:border-gray-700 flex justify-center">
-                    <button onClick={onClose} className="w-full sm:w-64 py-4 bg-gray-800 text-white font-black rounded-2xl uppercase tracking-widest text-[10px] hover:bg-black transition-colors shadow-lg">Cerrar Visualizador</button>
+                <div className="p-5 sm:p-6 pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] bg-gray-50 dark:bg-gray-900/40 border-t dark:border-gray-700 flex justify-center">
+                    <button onClick={onClose} className="w-full sm:w-64 py-3.5 sm:py-4 bg-gray-800 text-white font-black rounded-2xl uppercase tracking-wider text-xs hover:bg-black transition-colors shadow-lg">Cerrar Visualizador</button>
                 </div>
-            </div>
-        </div>,
-        document.body
+        </DraggableBottomSheet>
     );
 };
 

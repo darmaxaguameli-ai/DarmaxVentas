@@ -5,6 +5,7 @@ import { useClient } from "../context/ClientContext";
 import ClientOrderHeader from "../../../components/ClientOrderHeader";
 import PriceTable from "../../../components/PriceTable";
 import { useHaptic } from "../../../hooks/useHaptic";
+import DraggableBottomSheet from "../../../components/common/DraggableBottomSheet";
 
 const OrderSelection = () => {
   const navigate = useNavigate();
@@ -233,10 +234,14 @@ const OrderSelection = () => {
       </div>
 
       {/* Store Selection Modal con Glassmorphism */}
-      {isStoreModalOpen && (
-        <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center sm:p-4 bg-black/60 backdrop-blur-md transition-all">
-          <div className="bg-white/95 dark:bg-gray-800/95 backdrop-blur-2xl w-full max-w-md rounded-t-3xl sm:rounded-3xl shadow-2xl border border-white/60 dark:border-white/10 overflow-hidden animate-in slide-in-from-bottom-10 sm:fade-in sm:zoom-in duration-300">
-            <div className="p-6 border-b border-gray-100 dark:border-gray-700/60 flex justify-between items-center">
+      <DraggableBottomSheet
+        isOpen={isStoreModalOpen}
+        onClose={() => setIsStoreModalOpen(false)}
+        expandable={true}
+        maxWidth="max-w-md"
+        sheetClassName="bg-white/95 dark:bg-gray-800/95 backdrop-blur-2xl border-white/60 dark:border-white/10"
+      >
+            <div className="p-5 sm:p-6 border-b border-gray-100 dark:border-gray-700/60 flex justify-between items-center shrink-0">
               <div className="flex items-center gap-2.5">
                 <div className="h-9 w-9 rounded-xl bg-primary/10 flex items-center justify-center text-primary">
                   <span className="material-symbols-outlined text-xl">storefront</span>
@@ -250,7 +255,7 @@ const OrderSelection = () => {
                 <span className="material-symbols-outlined">close</span>
               </button>
             </div>
-            <div className="p-4 max-h-[60vh] overflow-y-auto space-y-2.5">
+            <div className="p-4 flex-1 overflow-y-auto overscroll-contain space-y-2.5">
               {allStores.map(store => {
                 const isSelected = selectedStore?.id === store.id;
                 return (
@@ -280,7 +285,7 @@ const OrderSelection = () => {
                 );
               })}
             </div>
-            <div className="p-5 bg-gray-50/80 dark:bg-gray-900/50 pb-8 sm:pb-5 border-t border-gray-100 dark:border-gray-700/60">
+            <div className="p-5 pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] bg-gray-50/80 dark:bg-gray-900/50 border-t border-gray-100 dark:border-gray-700/60 shrink-0">
               <button 
                 onClick={() => setIsStoreModalOpen(false)}
                 className="w-full h-12 rounded-2xl bg-primary hover:bg-primary-dark text-white font-bold transition-all shadow-md shadow-primary/25"
@@ -288,9 +293,7 @@ const OrderSelection = () => {
                 Listo
               </button>
             </div>
-          </div>
-        </div>
-      )}
+      </DraggableBottomSheet>
     </div>
   );
 };

@@ -191,45 +191,78 @@ router.get('/solicitudes', verifyToken, requirePermission(QUOTES_DIST_READ), asy
         const solicitudes = await prisma.solicitudProducto.findMany({ orderBy: { folio: 'desc' } });
         res.json(solicitudes);
     } catch (error) {
+        console.error('Error fetching solicitudes:', error);
         res.status(500).json({ error: 'Error fetching requests' });
     }
 });
 
 router.post('/solicitudes', verifyToken, requirePermission(QUOTES_DIST_CREATE), async (req, res) => {
     try {
-        const solicitud = await prisma.solicitudProducto.create({ data: req.body });
+        const { fecha, billingInfo, items, mode, providerLabel, notes } = req.body || {};
+        const solicitud = await prisma.solicitudProducto.create({
+            data: {
+                fecha: fecha ? new Date(fecha) : new Date(),
+                billingInfo: billingInfo || {},
+                items: Array.isArray(items) ? items : [],
+                mode: mode || 'pedido',
+                providerLabel: providerLabel || '',
+                notes: notes ?? null,
+            }
+        });
         res.json(solicitud);
     } catch (error) {
+        console.error('Error al crear solicitud:', error);
         res.status(500).json({ error: 'Error al crear solicitud' });
+    }
+});
+
+router.get('/solicitudes/folio/:folio', verifyToken, requirePermission(QUOTES_DIST_READ), async (req, res) => {
+    try {
+        const folioNum = parseInt(req.params.folio, 10);
+        if (Number.isNaN(folioNum)) {
+            return res.status(400).json({ error: 'Folio inválido' });
+        }
+        const solicitud = await prisma.solicitudProducto.findUnique({ where: { folio: folioNum } });
+        if (!solicitud) {
+            return res.status(404).json({ error: 'Solicitud no encontrada' });
+        }
+        res.json(solicitud);
+    } catch (error) {
+        console.error('Error al obtener solicitud por folio:', error);
+        res.status(500).json({ error: 'Error al obtener solicitud por folio' });
     }
 });
 
 router.get('/solicitudes/:id', verifyToken, requirePermission(QUOTES_DIST_READ), async (req, res) => {
     try {
         const solicitud = await prisma.solicitudProducto.findUnique({ where: { id: req.params.id } });
+        if (!solicitud) {
+            return res.status(404).json({ error: 'Solicitud no encontrada' });
+        }
         res.json(solicitud);
     } catch (error) {
+        console.error('Error al obtener solicitud:', error);
         res.status(500).json({ error: 'Error al obtener solicitud' });
-    }
-});
-
-router.get('/solicitudes/folio/:folio', verifyToken, requirePermission(QUOTES_DIST_READ), async (req, res) => {
-    try {
-        const solicitud = await prisma.solicitudProducto.findUnique({ where: { folio: parseInt(req.params.folio) } });
-        res.json(solicitud);
-    } catch (error) {
-        res.status(500).json({ error: 'Error al obtener solicitud por folio' });
     }
 });
 
 router.put('/solicitudes/:id', verifyToken, requirePermission(QUOTES_DIST_EDIT), async (req, res) => {
     try {
+        const { fecha, billingInfo, items, mode, providerLabel, notes } = req.body || {};
         const solicitud = await prisma.solicitudProducto.update({
             where: { id: req.params.id },
-            data: req.body
+            data: {
+                ...(fecha ? { fecha: new Date(fecha) } : {}),
+                ...(billingInfo !== undefined ? { billingInfo } : {}),
+                ...(items !== undefined ? { items } : {}),
+                ...(mode !== undefined ? { mode } : {}),
+                ...(providerLabel !== undefined ? { providerLabel } : {}),
+                ...(notes !== undefined ? { notes } : {}),
+            }
         });
         res.json(solicitud);
     } catch (error) {
+        console.error('Error al actualizar solicitud:', error);
         res.status(500).json({ error: 'Error al actualizar solicitud' });
     }
 });
@@ -239,6 +272,7 @@ router.delete('/solicitudes/:id', verifyToken, requirePermission(QUOTES_DIST_DEL
         await prisma.solicitudProducto.delete({ where: { id: req.params.id } });
         res.json({ message: 'Solicitud eliminada' });
     } catch (error) {
+        console.error('Error al eliminar solicitud:', error);
         res.status(500).json({ error: 'Error al eliminar solicitud' });
     }
 });

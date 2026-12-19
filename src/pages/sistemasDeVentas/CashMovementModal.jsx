@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import Swal from 'sweetalert2';
 import { useHaptic } from '../../hooks/useHaptic';
+import DraggableBottomSheet from '../../components/common/DraggableBottomSheet';
 
 const TabButton = ({ active, onClick, children }) => (
     <button
@@ -119,32 +120,28 @@ const CashMovementModal = ({ isOpen, onClose, onSubmitTransaction }) => {
     }
 
     return (
-        <div 
-            className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex justify-center items-end sm:items-center p-0 sm:p-4"
-            onClick={onClose}
+        <DraggableBottomSheet
+            isOpen={isOpen}
+            onClose={onClose}
+            expandable={false}
+            maxWidth="max-w-md"
+            sheetClassName="bg-white dark:bg-gray-800"
         >
-          <div 
-            className="bg-white dark:bg-gray-800 w-full max-w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl rounded-b-none sm:rounded-b-2xl shadow-2xl transform transition-all animate-slide-up sm:animate-fade-in-up"
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* Mobile Drag Handle */}
-            <div className="w-12 h-1.5 bg-gray-300 dark:bg-gray-600 rounded-full mx-auto mt-3 mb-1 sm:hidden"></div>
-
-            <div className="p-4 sm:p-6 pb-0 border-b border-transparent dark:border-gray-700 flex justify-between items-center">
+            <div className="p-4 sm:p-6 pb-0 border-b border-transparent dark:border-gray-700 flex justify-between items-center shrink-0">
                 <h3 className="text-xl font-black text-gray-800 dark:text-white">Movimientos de Caja</h3>
                 <button onClick={onClose} className="p-2 bg-gray-100 dark:bg-gray-700 rounded-full text-gray-500 hover:bg-gray-200 transition-colors">
                     <span className="material-symbols-outlined text-lg">close</span>
                 </button>
             </div>
             
-            <div className="px-4 sm:px-6 mt-4">
+            <div className="px-4 sm:px-6 mt-4 shrink-0">
                 <div className="bg-gray-100 dark:bg-gray-900/50 p-1 rounded-xl flex">
                     <button onClick={() => setActiveTab('retiro')} className={`flex-1 py-2 rounded-lg text-sm font-bold transition-all ${activeTab === 'retiro' ? 'bg-white dark:bg-gray-700 text-red-500 shadow-sm' : 'text-gray-500'}`}>Gasto</button>
                     <button onClick={() => setActiveTab('cambio')} className={`flex-1 py-2 rounded-lg text-sm font-bold transition-all ${activeTab === 'cambio' ? 'bg-white dark:bg-gray-700 text-blue-500 shadow-sm' : 'text-gray-500'}`}>Cambio</button>
                 </div>
             </div>
 
-            <div className="p-4 sm:p-6">
+            <div className="p-4 sm:p-6 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))] overflow-y-auto overscroll-contain">
                 {renderContent()}
                 <div className="flex justify-end gap-3 mt-6">
                     <button onClick={getButtonAction()} className={`w-full py-4 text-lg font-bold text-white rounded-xl shadow-lg transition-all active:scale-95 ${activeTab === 'retiro' ? 'bg-red-600 shadow-red-500/30 hover:bg-red-700' : 'bg-primary shadow-primary/30 hover:bg-primary-dark'}`}>
@@ -152,8 +149,7 @@ const CashMovementModal = ({ isOpen, onClose, onSubmitTransaction }) => {
                     </button>
                 </div>
             </div>
-          </div>
-        </div>
+        </DraggableBottomSheet>
       );
 };
 

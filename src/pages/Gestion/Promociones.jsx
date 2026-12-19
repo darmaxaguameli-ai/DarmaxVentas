@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { fetchPromotions, createPromotion, updatePromotion, deletePromotion, fetchProducts } from "../../api/apiClient";
 import { formatDate } from "../../utils/formatters";
 import Swal from "sweetalert2";
+import DraggableBottomSheet from "../../components/common/DraggableBottomSheet";
 
 const promotionTypes = [
   { value: "DISCOUNT_PERCENT", label: "Descuento %" },
@@ -91,11 +92,28 @@ const PromotionModal = ({ isOpen, onClose, promotionToEdit, onSave, products }) 
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 z-50 flex justify-center items-center p-4">
-      <div className="bg-white dark:bg-gray-800 p-6 rounded-lg shadow-xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
-        <h2 className="text-2xl font-bold mb-4 text-dark dark:text-white">
-          {promotionToEdit ? "Editar Promoción" : "Nueva Promoción"}
-        </h2>
+    <DraggableBottomSheet
+      isOpen={isOpen}
+      onClose={onClose}
+      expandable={true}
+      showHandleClose={true}
+      maxWidth="max-w-lg"
+      sheetClassName="bg-white dark:bg-gray-800"
+    >
+      <div className="p-5 sm:p-6 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))] overflow-y-auto overscroll-contain flex-1 custom-scrollbar">
+        <div className="flex items-center justify-between mb-4">
+          <h2 className="text-xl sm:text-2xl font-bold text-dark dark:text-white">
+            {promotionToEdit ? "Editar Promoción" : "Nueva Promoción"}
+          </h2>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Cerrar"
+            className="hidden sm:flex w-8 h-8 rounded-full items-center justify-center text-gray-400 hover:text-gray-600 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
+          >
+            <span className="material-symbols-outlined text-lg">close</span>
+          </button>
+        </div>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">Nombre de la Promoción</label>
@@ -184,7 +202,7 @@ const PromotionModal = ({ isOpen, onClose, promotionToEdit, onSave, products }) 
           </div>
         </form>
       </div>
-    </div>
+    </DraggableBottomSheet>
   );
 };
 
@@ -223,13 +241,19 @@ const Promociones = () => {
   const handleSave = async (promoData) => {
     try {
       if (promoData.id) {
-        await updatePromotion(promoData.id, promoData);
+        const updated = await updatePromotion(promoData.id, promoData);
+        setPromotions(prev => prev.map(p => p.id === promoData.id ? { ...p, ...(updated || promoData) } : p));
         Swal.fire("¡Éxito!", "Promoción actualizada correctamente.", "success");
       } else {
-        await createPromotion(promoData);
+        const created = await createPromotion(promoData);
+        if (created?.id) {
+          setPromotions(prev => [created, ...prev]);
+        } else {
+          const promosData = await fetchPromotions();
+          setPromotions(promosData);
+        }
         Swal.fire("¡Éxito!", "Promoción creada correctamente.", "success");
       }
-      loadData();
     } catch (error) {
       Swal.fire("Error", "No se pudo guardar la promoción.", "error");
     }
@@ -249,8 +273,8 @@ const Promociones = () => {
     if (result.isConfirmed) {
       try {
         await deletePromotion(id);
+        setPromotions(prev => prev.filter(p => p.id !== id));
         Swal.fire("Eliminado", "La promoción ha sido eliminada.", "success");
-        loadData();
       } catch (error) {
         Swal.fire("Error", "No se pudo eliminar la promoción.", "error");
       }
@@ -295,7 +319,63 @@ const Promociones = () => {
         products={products}
       />
 
-      <div className="bg-white dark:bg-gray-800 rounded-lg shadow overflow-hidden">
+      {/* Vista de Tarjetas en Celular */}
+      <div className="md:hidden space-y-3">
+        {loading ? (
+          <div className="p-8 text-center bg-white dark:bg-gray-800 rounded-3xl shadow-xs text-gray-500 text-sm">Cargando...</div>
+        ) : promotions.length === 0 ? (
+          <div className="p-8 text-center bg-white dark:bg-gray-800 rounded-3xl shadow-xs text-gray-500 text-sm">No hay promociones registradas.</div>
+        ) : (
+          promotions.map((promo) => (
+            <div key={promo.id} className="p-4 bg-white dark:bg-gray-800 rounded-3xl border border-gray-100 dark:border-gray-700 shadow-xs space-y-3">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="font-black text-dark dark:text-white text-sm leading-snug">{promo.name}</p>
+                  {promo.couponCode && (
+                    <span className="inline-block mt-1 text-xs text-primary font-black uppercase">
+                      Código: {promo.couponCode}
+                    </span>
+                  )}
+                </div>
+                <span className={`px-2.5 py-1 rounded-full text-[11px] font-black shrink-0 ${promo.isActive ? "bg-green-100 text-green-700" : "bg-red-100 text-red-700"}`}>
+                  {promo.isActive ? "ACTIVA" : "INACTIVA"}
+                </span>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <span className="bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300 px-2.5 py-0.5 rounded-full font-bold">
+                  {promotionTypes.find(t => t.value === promo.type)?.label || promo.type}
+                </span>
+                <span className="font-black text-emerald-600">
+                  {promo.type === "GIVEAWAY"
+                    ? getGiftProductName(promo.giveawayProductId)
+                    : promo.type === "DISCOUNT_PERCENT"
+                      ? `${promo.value}%`
+                      : `$${promo.value}`}
+                </span>
+                {promo.isPublic && (
+                  <span className="inline-flex items-center gap-1 text-[11px] font-bold text-primary bg-primary/10 px-2 py-0.5 rounded-full">
+                    <span className="material-symbols-outlined text-xs">visibility</span> Banner
+                  </span>
+                )}
+              </div>
+
+              <div className="flex items-center justify-between pt-2.5 border-t border-gray-100 dark:border-gray-700/70 gap-2">
+                <span className="text-xs text-gray-400">
+                  {promo.startDate ? formatDate(promo.startDate, { month: 'short', day: 'numeric' }) : '---'} al {promo.endDate ? formatDate(promo.endDate, { month: 'short', day: 'numeric' }) : '---'}
+                </span>
+                <div className="flex gap-2">
+                  <button onClick={() => handleOpenModal(promo)} className="px-3.5 py-2 rounded-xl bg-blue-50 dark:bg-blue-900/30 text-primary dark:text-blue-300 text-xs font-bold active:scale-95 transition-transform">Editar</button>
+                  <button onClick={() => handleDelete(promo.id)} className="px-3.5 py-2 rounded-xl bg-red-50 dark:bg-red-900/30 text-red-500 text-xs font-bold active:scale-95 transition-transform">Eliminar</button>
+                </div>
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+
+      {/* Tabla en Escritorio */}
+      <div className="hidden md:block bg-white dark:bg-gray-800 rounded-2xl shadow overflow-x-auto">
         <table className="min-w-full">
           <thead className="bg-gray-50 dark:bg-gray-700">
             <tr>

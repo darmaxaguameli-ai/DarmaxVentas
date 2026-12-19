@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import DraggableBottomSheet from '../../components/common/DraggableBottomSheet';
 
 const PaymentModal = ({ isOpen, onClose, total, onPaymentConfirm }) => {
   const [amountReceived, setAmountReceived] = useState('');
@@ -37,21 +38,20 @@ const PaymentModal = ({ isOpen, onClose, total, onPaymentConfirm }) => {
   if (!isOpen) return null;
 
   return (
-    <div 
-        className="fixed inset-0 bg-black bg-opacity-60 z-50 flex justify-center items-center p-4"
-        onClick={onClose}
+    <DraggableBottomSheet
+      isOpen={isOpen}
+      onClose={onClose}
+      expandable={false}
+      maxWidth="max-w-md"
+      sheetClassName="bg-white dark:bg-gray-800"
     >
-      <div 
-        className="bg-white dark:bg-gray-800 rounded-2xl shadow-xl w-full max-w-md transform transition-all animate-fade-in-up"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-center justify-between p-4 border-b border-gray-200 dark:border-gray-700">
+        <div className="flex items-center justify-between p-4 border-b border-gray-200 dark:border-gray-700 shrink-0">
             <h3 className="text-xl font-bold">Procesar Pago</h3>
             <button onClick={onClose} className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300">
                 <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12"></path></svg>
             </button>
         </div>
-        <div className="p-6 text-center">
+        <div className="p-6 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))] text-center overflow-y-auto overscroll-contain">
             <p className="text-lg text-gray-500 dark:text-gray-400">Total a Pagar</p>
             <p 
               className="text-6xl font-bold text-primary my-2 cursor-pointer"
@@ -93,8 +93,7 @@ const PaymentModal = ({ isOpen, onClose, total, onPaymentConfirm }) => {
                 <button onClick={handleConfirm} className="px-6 py-4 text-lg font-semibold text-white bg-green-600 rounded-lg hover:bg-green-700 transition-colors">Confirmar Pago</button>
             </div>
         </div>
-      </div>
-    </div>
+    </DraggableBottomSheet>
   );
 };
 

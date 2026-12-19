@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { createPortal } from 'react-dom';
 import { useAuth } from '../../context/AuthContext';
 import { PERMISSIONS } from '../../constants/permissions';
+import DraggableBottomSheet from '../../components/common/DraggableBottomSheet';
 import { useNotification } from './context/NotificationContext';
 import apiClient, { createNotification } from '../../api/apiClient';
 import Swal from 'sweetalert2';
@@ -127,60 +128,6 @@ const INITIAL_DEMO_TASKS = [
 
 const LOCAL_STORAGE_TASKS = 'darmax_sistemas_tasks_v2';
 const LOCAL_STORAGE_PROJECTS = 'darmax_sistemas_projects_v2';
-
-// Cabecera interactiva nativa para modales móviles (tirador de píldora central con gestos táctiles de deslizamiento y tap)
-const MobileSheetHeader = ({ isExpanded, onToggleExpand, onClose, canExpand = true }) => {
-    const [touchStartY, setTouchStartY] = useState(0);
-
-    const handleTouchStart = (e) => {
-        setTouchStartY(e.touches[0].clientY);
-    };
-
-    const handleTouchEnd = (e) => {
-        const diff = e.changedTouches[0].clientY - touchStartY;
-        if (diff > 45) {
-            // Deslizar hacia abajo: cerrar/bajar el modal
-            onClose();
-        } else if (diff < -40 && canExpand && !isExpanded) {
-            // Deslizar hacia arriba: expandir
-            onToggleExpand();
-        }
-    };
-
-    const handlePillClick = () => {
-        if (!canExpand) {
-            onClose();
-        } else {
-            onToggleExpand();
-        }
-    };
-
-    return (
-        <div 
-            className="w-full pt-3 pb-2 flex flex-col items-center justify-center sm:hidden select-none touch-manipulation cursor-grab active:cursor-grabbing flex-shrink-0 bg-transparent"
-            onTouchStart={handleTouchStart}
-            onTouchEnd={handleTouchEnd}
-        >
-            <button 
-                type="button"
-                onClick={handlePillClick}
-                className="group flex flex-col items-center justify-center px-8 py-1 active:scale-95 focus:outline-none touch-manipulation"
-                aria-label={canExpand ? (isExpanded ? "Reducir y bajar modal" : "Abrir más el modal") : "Bajar y cerrar modal"}
-            >
-                <div 
-                    className={`h-1.5 rounded-full transition-all duration-300 ease-out ${
-                        isExpanded 
-                            ? 'bg-primary dark:bg-blue-400 w-16 shadow-xs' 
-                            : 'bg-gray-300 dark:bg-gray-600 group-hover:bg-gray-400 dark:group-hover:bg-gray-500 w-12'
-                    }`} 
-                />
-                <span className="text-[9px] font-bold text-gray-400 dark:text-gray-500 mt-1 uppercase tracking-wider transition-colors group-hover:text-gray-600 dark:group-hover:text-gray-300">
-                    {canExpand ? (isExpanded ? 'Toca o desliza para bajar' : 'Toca para abrir más') : 'Desliza para bajar'}
-                </span>
-            </button>
-        </div>
-    );
-};
 
 const Sistemas = () => {
     const { user: authUser, hasPermission } = useAuth();
@@ -2156,33 +2103,18 @@ const Sistemas = () => {
             {/* ========================================== */}
             {/* MODAL: NUEVO / EDITAR PROYECTO (JEFE)       */}
             {/* ========================================== */}
-            {isProjectModalOpen && createPortal(
-                <div 
-                    className="fixed inset-0 z-[9999] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/75 backdrop-blur-md animate-fade-in"
-                    onClick={(e) => {
-                        if (e.target === e.currentTarget) {
-                            setIsProjectModalOpen(false);
-                            setSelectedProject(null);
-                            setIsProjectModalExpanded(false);
-                        }
+            {isProjectModalOpen && (
+                <DraggableBottomSheet
+                    isOpen={true}
+                    onClose={() => {
+                        setIsProjectModalOpen(false);
+                        setSelectedProject(null);
+                        setIsProjectModalExpanded(false);
                     }}
+                    expandable={true}
+                    maxWidth="max-w-lg"
+                    className="dark:bg-gray-800"
                 >
-                    <div 
-                        className={`bg-white dark:bg-gray-800 rounded-t-3xl sm:rounded-3xl w-full max-w-lg shadow-2xl border-t sm:border border-gray-100 dark:border-gray-700/80 overflow-hidden flex flex-col transition-all duration-300 ease-out ${
-                            isProjectModalExpanded ? 'h-[96dvh] max-h-[96dvh]' : 'max-h-[92dvh] sm:max-h-[85vh]'
-                        }`}
-                        onClick={(e) => e.stopPropagation()}
-                    >
-                        {/* Cabecera interactiva para móvil (deslizar para bajar/abrir más, botones de acción) */}
-                        <MobileSheetHeader 
-                            isExpanded={isProjectModalExpanded}
-                            onToggleExpand={() => setIsProjectModalExpanded(!isProjectModalExpanded)}
-                            onClose={() => {
-                                setIsProjectModalOpen(false);
-                                setSelectedProject(null);
-                                setIsProjectModalExpanded(false);
-                            }}
-                        />
 
                         <div className="p-4 sm:p-6 border-b border-gray-100 dark:border-gray-700 flex justify-between items-center bg-gray-50 dark:bg-gray-900/50 flex-shrink-0">
                             <div>
@@ -2277,41 +2209,24 @@ const Sistemas = () => {
                                 </button>
                             </div>
                         </form>
-                    </div>
-                </div>,
-                document.body
+                </DraggableBottomSheet>
             )}
 
             {/* ========================================== */}
             {/* MODAL: NUEVA ACTIVIDAD (JEFE)              */}
             {/* ========================================== */}
-            {isTaskModalOpen && createPortal(
-                <div 
-                    className="fixed inset-0 z-[9999] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/75 backdrop-blur-md animate-fade-in"
-                    onClick={(e) => {
-                        if (e.target === e.currentTarget) {
-                            setIsTaskModalOpen(false);
-                            setSelectedTask(null);
-                            setIsTaskModalExpanded(false);
-                        }
+            {isTaskModalOpen && (
+                <DraggableBottomSheet
+                    isOpen={true}
+                    onClose={() => {
+                        setIsTaskModalOpen(false);
+                        setSelectedTask(null);
+                        setIsTaskModalExpanded(false);
                     }}
+                    expandable={true}
+                    maxWidth="max-w-xl"
+                    className="dark:bg-gray-800"
                 >
-                    <div 
-                        className={`bg-white dark:bg-gray-800 rounded-t-3xl sm:rounded-3xl w-full max-w-xl shadow-2xl border-t sm:border border-gray-100 dark:border-gray-700/80 overflow-hidden flex flex-col transition-all duration-300 ease-out ${
-                            isTaskModalExpanded ? 'h-[96dvh] max-h-[96dvh]' : 'max-h-[92dvh] sm:max-h-[85vh]'
-                        }`}
-                        onClick={(e) => e.stopPropagation()}
-                    >
-                        {/* Cabecera interactiva para móvil (deslizar para bajar/abrir más, botones de acción) */}
-                        <MobileSheetHeader 
-                            isExpanded={isTaskModalExpanded}
-                            onToggleExpand={() => setIsTaskModalExpanded(!isTaskModalExpanded)}
-                            onClose={() => {
-                                setIsTaskModalOpen(false);
-                                setSelectedTask(null);
-                                setIsTaskModalExpanded(false);
-                            }}
-                        />
 
                         <div className="p-4 sm:p-6 border-b border-gray-100 dark:border-gray-700 flex justify-between items-center bg-gray-50 dark:bg-gray-900/50 flex-shrink-0">
                             <div>
@@ -2616,30 +2531,20 @@ const Sistemas = () => {
                                 </button>
                             </div>
                         </form>
-                    </div>
-                </div>,
-                document.body
+                </DraggableBottomSheet>
             )}
 
             {/* ========================================== */}
             {/* MODAL: DEJAR NOTA / MOTIVO (COLABORADOR)   */}
             {/* ========================================== */}
-            {isNoteModalOpen && selectedTask && createPortal(
-                <div 
-                    className="fixed inset-0 z-[9999] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/75 backdrop-blur-md animate-fade-in"
-                    onClick={(e) => {
-                        if (e.target === e.currentTarget) setIsNoteModalOpen(false);
-                    }}
+            {isNoteModalOpen && selectedTask && (
+                <DraggableBottomSheet
+                    isOpen={true}
+                    onClose={() => setIsNoteModalOpen(false)}
+                    expandable={false}
+                    maxWidth="max-w-lg"
+                    className="dark:bg-gray-800"
                 >
-                    <div 
-                        className="bg-white dark:bg-gray-800 rounded-t-3xl sm:rounded-3xl w-full max-w-lg shadow-2xl border-t sm:border border-gray-100 dark:border-gray-700/80 overflow-hidden flex flex-col max-h-[92dvh] sm:max-h-[85vh]"
-                        onClick={(e) => e.stopPropagation()}
-                    >
-                        {/* Cabecera interactiva para móvil */}
-                        <MobileSheetHeader 
-                            canExpand={false}
-                            onClose={() => setIsNoteModalOpen(false)}
-                        />
 
                         <div className="p-4 sm:p-6 border-b border-gray-100 dark:border-gray-700 bg-blue-50/50 dark:bg-blue-900/20 flex justify-between items-center flex-shrink-0">
                             <div>
@@ -2696,30 +2601,20 @@ const Sistemas = () => {
                                 </button>
                             </div>
                         </form>
-                    </div>
-                </div>,
-                document.body
+                </DraggableBottomSheet>
             )}
 
             {/* ========================================== */}
             {/* MODAL: RECONOCIMIENTO CON ESTRELLAS (JEFE) */}
             {/* ========================================== */}
-            {isPraiseModalOpen && selectedTask && createPortal(
-                <div 
-                    className="fixed inset-0 z-[9999] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/75 backdrop-blur-md animate-fade-in"
-                    onClick={(e) => {
-                        if (e.target === e.currentTarget) setIsPraiseModalOpen(false);
-                    }}
+            {isPraiseModalOpen && selectedTask && (
+                <DraggableBottomSheet
+                    isOpen={true}
+                    onClose={() => setIsPraiseModalOpen(false)}
+                    expandable={false}
+                    maxWidth="max-w-md"
+                    className="dark:bg-gray-800"
                 >
-                    <div 
-                        className="bg-white dark:bg-gray-800 rounded-t-3xl sm:rounded-3xl w-full max-w-md shadow-2xl border-t sm:border border-gray-100 dark:border-gray-700/80 overflow-hidden flex flex-col max-h-[92dvh] sm:max-h-[85vh]"
-                        onClick={(e) => e.stopPropagation()}
-                    >
-                        {/* Cabecera interactiva para móvil */}
-                        <MobileSheetHeader 
-                            canExpand={false}
-                            onClose={() => setIsPraiseModalOpen(false)}
-                        />
 
                         <div className="p-4 sm:p-6 border-b border-gray-100 dark:border-gray-700 bg-amber-50/50 dark:bg-amber-900/20 flex justify-between items-center flex-shrink-0">
                             <div>
@@ -2809,30 +2704,20 @@ const Sistemas = () => {
                                 </button>
                             </div>
                         </form>
-                    </div>
-                </div>,
-                document.body
+                </DraggableBottomSheet>
             )}
 
             {/* ========================================== */}
             {/* MODAL: AJUSTAR FECHAS (JEFE)               */}
             {/* ========================================== */}
-            {isDateModalOpen && selectedTask && createPortal(
-                <div 
-                    className="fixed inset-0 z-[9999] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/75 backdrop-blur-md animate-fade-in"
-                    onClick={(e) => {
-                        if (e.target === e.currentTarget) setIsDateModalOpen(false);
-                    }}
+            {isDateModalOpen && selectedTask && (
+                <DraggableBottomSheet
+                    isOpen={true}
+                    onClose={() => setIsDateModalOpen(false)}
+                    expandable={false}
+                    maxWidth="max-w-sm"
+                    className="dark:bg-gray-800"
                 >
-                    <div 
-                        className="bg-white dark:bg-gray-800 rounded-t-3xl sm:rounded-3xl w-full max-w-sm shadow-2xl border-t sm:border border-gray-100 dark:border-gray-700/80 overflow-hidden flex flex-col max-h-[92dvh] sm:max-h-[85vh]"
-                        onClick={(e) => e.stopPropagation()}
-                    >
-                        {/* Cabecera interactiva para móvil */}
-                        <MobileSheetHeader 
-                            canExpand={false}
-                            onClose={() => setIsDateModalOpen(false)}
-                        />
 
                         <div className="p-4 sm:p-6 border-b border-gray-100 dark:border-gray-700 bg-indigo-50/50 dark:bg-indigo-900/20 flex justify-between items-center flex-shrink-0">
                             <div>
@@ -2909,43 +2794,24 @@ const Sistemas = () => {
                                 </button>
                             </div>
                         </form>
-                    </div>
-                </div>,
-                document.body
+                </DraggableBottomSheet>
             )}
 
             {/* ========================================== */}
             {/* MODAL: DETALLE COMPLETO DE LO SOLICITADO   */}
             {/* ========================================== */}
-            {isDetailModalOpen && detailTask && createPortal(
-                <div 
-                    className="fixed inset-0 z-[9999] flex items-end sm:items-center justify-center p-0 sm:p-4 md:p-6 bg-black/75 backdrop-blur-md animate-fade-in"
-                    onClick={(e) => {
-                        if (e.target === e.currentTarget) {
-                            setIsDetailModalOpen(false);
-                            setDetailTask(null);
-                            setIsDetailExpanded(false);
-                        }
+            {isDetailModalOpen && detailTask && (
+                <DraggableBottomSheet
+                    isOpen={true}
+                    onClose={() => {
+                        setIsDetailModalOpen(false);
+                        setDetailTask(null);
+                        setIsDetailExpanded(false);
                     }}
+                    expandable={true}
+                    maxWidth="max-w-4xl"
+                    className="dark:bg-gray-800"
                 >
-                    <div 
-                        className={`bg-white dark:bg-gray-800 rounded-t-3xl sm:rounded-3xl w-full max-w-4xl shadow-2xl border-t sm:border border-gray-100 dark:border-gray-700/80 flex flex-col overflow-hidden transition-all duration-300 ease-out ${
-                            isDetailExpanded 
-                                ? 'h-[96dvh] max-h-[96dvh] sm:max-h-[88vh]' 
-                                : 'max-h-[82dvh] sm:max-h-[88vh]'
-                        }`}
-                        onClick={(e) => e.stopPropagation()}
-                    >
-                        {/* Cabecera interactiva para móvil (deslizar para bajar/abrir más, botones de acción) */}
-                        <MobileSheetHeader 
-                            isExpanded={isDetailExpanded}
-                            onToggleExpand={() => setIsDetailExpanded(!isDetailExpanded)}
-                            onClose={() => {
-                                setIsDetailModalOpen(false);
-                                setDetailTask(null);
-                                setIsDetailExpanded(false);
-                            }}
-                        />
 
                         {/* Cabecera elegante y compacta */}
                         <div className="px-5 py-4 sm:px-6 sm:py-5 border-b border-gray-100 dark:border-gray-700/80 bg-gradient-to-r from-slate-50 via-white to-blue-50/40 dark:from-gray-900 dark:via-gray-850 dark:to-blue-950/20 flex items-start justify-between gap-4 flex-shrink-0">
@@ -3494,9 +3360,7 @@ const Sistemas = () => {
                                 Cerrar Detalle
                             </button>
                         </div>
-                    </div>
-                </div>,
-                document.body
+                </DraggableBottomSheet>
             )}
         </div>
     );

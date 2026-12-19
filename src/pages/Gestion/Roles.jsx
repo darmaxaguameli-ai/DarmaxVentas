@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { createPortal } from 'react-dom';
+import DraggableBottomSheet from '../../components/common/DraggableBottomSheet';
 import { useAuth } from '../../context/AuthContext';
 import { useGestion } from './context/GestionContext';
 import { PERMISSIONS } from '../../constants/permissions';
@@ -127,7 +127,7 @@ const SUGGESTED_ICONS = [
 
 const Roles = () => {
   const { user, isAdmin, hasPermission, refreshUser } = useAuth();
-  const { fetchManagementData } = useGestion();
+  const { refreshCollection } = useGestion();
 
   const canAccessSection = useMemo(() => {
     if (!user) return false;
@@ -202,9 +202,9 @@ const Roles = () => {
   // =====================================================================
   // CARGA DE DATOS DESDE BD
   // =====================================================================
-  const loadAllData = async () => {
+  const loadAllData = async ({ silent = false } = {}) => {
     try {
-      setLoading(true);
+      if (!silent) setLoading(true);
       const [rolesRes, modulesRes, collabsRes] = await Promise.allSettled([
         fetchRoles(),
         fetchModules(),
@@ -261,7 +261,7 @@ const Roles = () => {
         }
       }
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
@@ -306,7 +306,7 @@ const Roles = () => {
           ? `Catálogo sincronizado: +${s.modulesCreated} módulos, +${s.permissionsCreated} permisos nuevos.`
           : 'Catálogo de módulos y permisos sincronizado.'
       );
-      await loadAllData();
+      await loadAllData({ silent: true });
       if (refreshUser) await refreshUser();
     } catch (error) {
       toast.error(error.message || 'No se pudo sincronizar el catálogo.');
@@ -399,30 +399,43 @@ const Roles = () => {
     }
 
     try {
-      setLoading(true);
       const payload = {
         name: roleForm.name.trim(),
         description: roleForm.description.trim(),
         permisoIds: roleForm.permisoIds,
       };
 
+      const selectedPermisos = allPermissions.filter((p) => roleForm.permisoIds.includes(p.id));
+
       if (editingRole) {
-        await updateRole(editingRole.id, payload);
+        const saved = await updateRole(editingRole.id, payload);
+        setRoles((prev) =>
+          prev.map((r) =>
+            r.id === editingRole.id
+              ? { ...r, ...saved, permisos: saved?.permisos || selectedPermisos }
+              : r
+          )
+        );
         toast.success(`Rol "${roleForm.name.toUpperCase()}" actualizado.`);
       } else {
-        await createRole(payload);
+        const created = await createRole(payload);
+        if (created?.id) {
+          setRoles((prev) => [
+            { ...created, permisos: created.permisos || selectedPermisos, users: created.users || [] },
+            ...prev,
+          ]);
+        } else {
+          await loadAllData({ silent: true });
+        }
         toast.success(`Rol "${roleForm.name.toUpperCase()}" creado.`);
       }
 
       setIsRoleModalOpen(false);
       setEditingRole(null);
-      await loadAllData();
-      if (fetchManagementData) fetchManagementData();
-      if (refreshUser) await refreshUser();
+      if (refreshCollection) refreshCollection('roles');
+      if (refreshUser) refreshUser();
     } catch (error) {
       toast.error(error.message || 'Error al guardar el rol.');
-    } finally {
-      setLoading(false);
     }
   };
 
@@ -449,8 +462,9 @@ const Roles = () => {
     if (confirm.isConfirmed) {
       try {
         await deleteRole(role.id);
+        setRoles((prev) => prev.filter((r) => r.id !== role.id));
+        if (refreshCollection) refreshCollection('roles');
         toast.success(`Rol "${role.name}" eliminado.`);
-        await loadAllData();
       } catch (error) {
         toast.error(error.message || 'No se pudo eliminar el rol.');
       }
@@ -470,21 +484,43 @@ const Roles = () => {
 
   const handleSaveRoleUsers = async () => {
     try {
-      setLoading(true);
-      await updateRole(editingRole.id, {
-        name: editingRole.name,
-        description: editingRole.description,
+      const targetRole = editingRole;
+      const saved = await updateRole(targetRole.id, {
+        name: targetRole.name,
+        description: targetRole.description,
         userIds: selectedRoleUserIds,
       });
-      toast.success(`Personal de "${editingRole.name}" actualizado (${selectedRoleUserIds.length}).`);
+      const selectedSet = new Set(selectedRoleUserIds);
+      setCollaborators((prev) =>
+        prev.map((c) => {
+          const hasRole = (c.roles || []).some((r) => r.id === targetRole.id);
+          const shouldHave = selectedSet.has(c.id);
+          if (hasRole === shouldHave) return c;
+          return {
+            ...c,
+            roles: shouldHave
+              ? [...(c.roles || []), { id: targetRole.id, name: targetRole.name }]
+              : (c.roles || []).filter((r) => r.id !== targetRole.id),
+          };
+        })
+      );
+      setRoles((prev) =>
+        prev.map((r) =>
+          r.id === targetRole.id
+            ? {
+                ...r,
+                ...(saved || {}),
+                _count: { ...(r._count || {}), users: selectedRoleUserIds.length },
+              }
+            : r
+        )
+      );
+      toast.success(`Personal de "${targetRole.name}" actualizado (${selectedRoleUserIds.length}).`);
       setIsRoleUsersModalOpen(false);
       setEditingRole(null);
-      await loadAllData();
-      if (refreshUser) await refreshUser();
+      if (refreshUser) refreshUser();
     } catch (error) {
       toast.error(error.message || 'Error al actualizar el personal del rol.');
-    } finally {
-      setLoading(false);
     }
   };
 
@@ -540,17 +576,28 @@ const Roles = () => {
 
   const handleSaveCollabAccess = async () => {
     try {
-      setLoading(true);
-      await updateCollaboratorRoles(editingCollab.id, collabRoleIds, collabPermIds);
-      toast.success(`Accesos actualizados para ${editingCollab.name}.`);
+      const targetCollab = editingCollab;
+      const saved = await updateCollaboratorRoles(targetCollab.id, collabRoleIds, collabPermIds);
+      const nextRoles = roles.filter((r) => collabRoleIds.includes(r.id));
+      const nextPerms = allPermissions.filter((p) => collabPermIds.includes(p.id));
+      setCollaborators((prev) =>
+        prev.map((c) =>
+          c.id === targetCollab.id
+            ? {
+                ...c,
+                ...(saved || {}),
+                roles: saved?.roles || nextRoles,
+                permisos: saved?.permisos || nextPerms,
+              }
+            : c
+        )
+      );
+      toast.success(`Accesos actualizados para ${targetCollab.name}.`);
       setIsCollabModalOpen(false);
       setEditingCollab(null);
-      await loadAllData();
-      if (refreshUser) await refreshUser();
+      if (refreshUser) refreshUser();
     } catch (error) {
       toast.error(error.message || 'Error al guardar accesos del colaborador.');
-    } finally {
-      setLoading(false);
     }
   };
 
@@ -583,32 +630,44 @@ const Roles = () => {
   const handleSaveModule = async (e) => {
     e.preventDefault();
     try {
-      setLoading(true);
       if (editingModule) {
-        await updateModule(editingModule.id, {
+        const saved = await updateModule(editingModule.id, {
           nombre: moduleForm.nombre,
           icono: moduleForm.icono,
           orden: moduleForm.orden,
           activo: moduleForm.activo,
         });
+        setModules((prev) =>
+          prev
+            .map((m) => (m.id === editingModule.id ? { ...m, ...(saved || moduleForm) } : m))
+            .sort((a, b) => (a.orden ?? 99) - (b.orden ?? 99))
+        );
         toast.success(`Módulo "${moduleForm.nombre}" actualizado.`);
       } else {
-        await createModule(moduleForm);
+        const created = await createModule(moduleForm);
+        if (created?.id) {
+          setModules((prev) =>
+            [...prev, { ...created, permisos: created.permisos || [] }].sort(
+              (a, b) => (a.orden ?? 99) - (b.orden ?? 99)
+            )
+          );
+          setExpandedModules((prev) => ({ ...prev, [created.id]: true }));
+        } else {
+          await loadAllData({ silent: true });
+        }
         toast.success(`Módulo "${moduleForm.nombre}" creado en BD.`);
       }
       setIsModuleModalOpen(false);
       setEditingModule(null);
-      await loadAllData();
-      if (refreshUser) await refreshUser();
+      if (refreshUser) refreshUser();
     } catch (error) {
       toast.error(error.message || 'Error al guardar el módulo.');
-    } finally {
-      setLoading(false);
     }
   };
 
   const handleToggleModuleActivo = async (mod) => {
     const nextActivo = mod.activo === false;
+    setModules((prev) => prev.map((m) => (m.id === mod.id ? { ...m, activo: nextActivo } : m)));
     try {
       await updateModule(mod.id, { activo: nextActivo });
       toast.success(
@@ -616,9 +675,9 @@ const Roles = () => {
           ? `Módulo "${mod.nombre}" activado en el menú lateral.`
           : `Módulo "${mod.nombre}" ocultado del menú lateral.`
       );
-      await loadAllData();
-      if (refreshUser) await refreshUser();
+      if (refreshUser) refreshUser();
     } catch (error) {
+      setModules((prev) => prev.map((m) => (m.id === mod.id ? { ...m, activo: !nextActivo } : m)));
       toast.error(error.message || 'No se pudo cambiar el estado del módulo.');
     }
   };
@@ -637,9 +696,9 @@ const Roles = () => {
     if (confirm.isConfirmed) {
       try {
         await deleteModule(mod.id);
+        setModules((prev) => prev.filter((m) => m.id !== mod.id));
         toast.success(`Módulo "${mod.nombre}" eliminado.`);
-        await loadAllData();
-        if (refreshUser) await refreshUser();
+        if (refreshUser) refreshUser();
       } catch (error) {
         toast.error(error.message || 'No se pudo eliminar el módulo.');
       }
@@ -660,16 +719,28 @@ const Roles = () => {
   const handleSavePermiso = async (e) => {
     e.preventDefault();
     try {
-      setLoading(true);
-      await createPermission(permisoForm);
+      const created = await createPermission(permisoForm);
+      if (created?.id) {
+        setModules((prev) =>
+          prev.map((m) =>
+            m.id === (created.moduloId || permisoForm.moduloId)
+              ? {
+                  ...m,
+                  permisos: [...(m.permisos || []), created].sort((a, b) =>
+                    (a.codigo || '').localeCompare(b.codigo || '')
+                  ),
+                }
+              : m
+          )
+        );
+      } else {
+        await loadAllData({ silent: true });
+      }
       toast.success(`Permiso "${permisoForm.codigo}" creado.`);
       setIsPermisoModalOpen(false);
-      await loadAllData();
-      if (refreshUser) await refreshUser();
+      if (refreshUser) refreshUser();
     } catch (error) {
       toast.error(error.message || 'Error al crear el permiso.');
-    } finally {
-      setLoading(false);
     }
   };
 
@@ -687,9 +758,20 @@ const Roles = () => {
     if (confirm.isConfirmed) {
       try {
         await deletePermission(perm.id);
+        setModules((prev) =>
+          prev.map((m) => ({
+            ...m,
+            permisos: (m.permisos || []).filter((p) => p.id !== perm.id),
+          }))
+        );
+        setRoles((prev) =>
+          prev.map((r) => ({
+            ...r,
+            permisos: (r.permisos || []).filter((p) => p.id !== perm.id),
+          }))
+        );
         toast.success('Permiso eliminado.');
-        await loadAllData();
-        if (refreshUser) await refreshUser();
+        if (refreshUser) refreshUser();
       } catch (error) {
         toast.error(error.message || 'No se pudo eliminar el permiso.');
       }
@@ -1372,12 +1454,14 @@ const Roles = () => {
       )}
 
       {/* ================================================================= */}
-      {/* MODAL 1: CREAR / EDITAR ROL                                       */}
+      {/* MODAL 1: CREAR / EDITAR ROL (Draggable Bottom Sheet)              */}
       {/* ================================================================= */}
-      {isRoleModalOpen &&
-        createPortal(
-          <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-            <div className="w-full max-w-4xl max-h-[90vh] bg-white dark:bg-gray-900 rounded-3xl shadow-2xl border border-gray-200 dark:border-gray-800 flex flex-col overflow-hidden">
+      <DraggableBottomSheet
+        isOpen={isRoleModalOpen}
+        onClose={() => setIsRoleModalOpen(false)}
+        expandable={true}
+        maxWidth="max-w-4xl"
+      >
               <div className="p-5 sm:p-6 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between">
                 <div>
                   <h2 className="text-lg sm:text-xl font-black text-gray-900 dark:text-white">
@@ -1568,7 +1652,7 @@ const Roles = () => {
                                       <label
                                         key={perm.id}
                                         title={perm.codigo}
-                                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-bold cursor-pointer select-none transition-all ${
+                                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 sm:px-2.5 sm:py-1 min-h-[38px] sm:min-h-0 rounded-xl sm:rounded-lg border text-xs sm:text-[11px] font-bold cursor-pointer select-none transition-all ${
                                           checked
                                             ? kind.badgeClass
                                             : 'border-gray-200 dark:border-gray-700 text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'
@@ -1591,7 +1675,7 @@ const Roles = () => {
                                       <label
                                         key={perm.id}
                                         title={perm.codigo}
-                                        className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-bold cursor-pointer select-none transition-all ${
+                                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 sm:px-2.5 sm:py-1 min-h-[38px] sm:min-h-0 rounded-xl sm:rounded-lg border text-xs sm:text-[11px] font-bold cursor-pointer select-none transition-all ${
                                           checked
                                             ? kind.badgeClass
                                             : 'border-gray-200 dark:border-gray-700 text-gray-400 hover:text-gray-700 dark:hover:text-gray-200'
@@ -1617,7 +1701,7 @@ const Roles = () => {
                   </div>
                 </div>
 
-                <div className="p-4 sm:p-5 border-t border-gray-100 dark:border-gray-800 flex justify-end gap-2.5 bg-gray-50/70 dark:bg-gray-900">
+                <div className="p-4 sm:p-5 pb-[max(1rem,env(safe-area-inset-bottom,0px))] border-t border-gray-100 dark:border-gray-800 flex justify-end gap-2.5 bg-gray-50/70 dark:bg-gray-900">
                   <button
                     type="button"
                     onClick={() => setIsRoleModalOpen(false)}
@@ -1634,19 +1718,19 @@ const Roles = () => {
                   </button>
                 </div>
               </form>
-            </div>
-          </div>,
-          document.body
-        )}
+      </DraggableBottomSheet>
 
       {/* ================================================================= */}
-      {/* MODAL 2: PERSONAL ASIGNADO A UN ROL                               */}
+      {/* MODAL 2: PERSONAL ASIGNADO A UN ROL (Draggable Bottom Sheet)      */}
       {/* ================================================================= */}
-      {isRoleUsersModalOpen &&
-        editingRole &&
-        createPortal(
-          <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-            <div className="w-full max-w-xl max-h-[85vh] bg-white dark:bg-gray-900 rounded-3xl shadow-2xl border border-gray-200 dark:border-gray-800 flex flex-col overflow-hidden">
+      <DraggableBottomSheet
+        isOpen={isRoleUsersModalOpen && !!editingRole}
+        onClose={() => setIsRoleUsersModalOpen(false)}
+        expandable={true}
+        maxWidth="max-w-xl"
+      >
+        {editingRole && (
+          <>
               <div className="p-5 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between">
                 <div>
                   <h2 className="text-lg font-black text-gray-900 dark:text-white">
@@ -1732,19 +1816,21 @@ const Roles = () => {
                   Guardar Personal
                 </button>
               </div>
-            </div>
-          </div>,
-          document.body
+          </>
         )}
+      </DraggableBottomSheet>
 
       {/* ================================================================= */}
-      {/* MODAL 3: ACCESOS DE UN COLABORADOR (ROLES + PERMISOS DIRECTOS)    */}
+      {/* MODAL 3: ACCESOS DE UN COLABORADOR (Draggable Bottom Sheet)       */}
       {/* ================================================================= */}
-      {isCollabModalOpen &&
-        editingCollab &&
-        createPortal(
-          <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-            <div className="w-full max-w-4xl max-h-[90vh] bg-white dark:bg-gray-900 rounded-3xl shadow-2xl border border-gray-200 dark:border-gray-800 flex flex-col overflow-hidden">
+      <DraggableBottomSheet
+        isOpen={isCollabModalOpen && !!editingCollab}
+        onClose={() => setIsCollabModalOpen(false)}
+        expandable={true}
+        maxWidth="max-w-4xl"
+      >
+        {editingCollab && (
+          <>
               <div className="p-5 sm:p-6 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between">
                 <div>
                   <h2 className="text-lg sm:text-xl font-black text-gray-900 dark:text-white">
@@ -1933,7 +2019,7 @@ const Roles = () => {
                                         <label
                                           key={perm.id}
                                           title={inheritedFrom ? `Heredado de: ${inheritedFrom}` : perm.codigo}
-                                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-bold select-none transition-all ${
+                                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 sm:px-2.5 sm:py-1 min-h-[38px] sm:min-h-0 rounded-xl sm:rounded-lg border text-xs sm:text-[11px] font-bold select-none transition-all ${
                                             inheritedFrom
                                               ? 'bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800 cursor-default'
                                               : isDirect
@@ -1960,7 +2046,7 @@ const Roles = () => {
                                         <label
                                           key={perm.id}
                                           title={inheritedFrom ? `Heredado de: ${inheritedFrom}` : perm.codigo}
-                                          className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border text-[11px] font-bold select-none transition-all ${
+                                          className={`inline-flex items-center gap-1.5 px-3 py-1.5 sm:px-2.5 sm:py-1 min-h-[38px] sm:min-h-0 rounded-xl sm:rounded-lg border text-xs sm:text-[11px] font-bold select-none transition-all ${
                                             inheritedFrom
                                               ? 'bg-emerald-50 text-emerald-700 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800 cursor-default'
                                               : isDirect
@@ -1991,7 +2077,7 @@ const Roles = () => {
                 )}
               </div>
 
-              <div className="p-4 sm:p-5 border-t border-gray-100 dark:border-gray-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-gray-50/70 dark:bg-gray-900">
+              <div className="p-4 sm:p-5 pb-[max(1rem,env(safe-area-inset-bottom,0px))] border-t border-gray-100 dark:border-gray-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-gray-50/70 dark:bg-gray-900">
                 <p className="text-xs font-semibold text-gray-500 dark:text-gray-400">
                   Resumen: <strong>{collabRoleIds.length}</strong> roles ·{' '}
                   <strong>{inheritedPermsMap.size}</strong> heredados ·{' '}
@@ -2015,18 +2101,20 @@ const Roles = () => {
                   </button>
                 </div>
               </div>
-            </div>
-          </div>,
-          document.body
+          </>
         )}
+      </DraggableBottomSheet>
 
       {/* ================================================================= */}
-      {/* MODAL 4: CREAR / EDITAR MÓDULO                                    */}
+      {/* MODAL 4: CREAR / EDITAR MÓDULO (Draggable Bottom Sheet)           */}
       {/* ================================================================= */}
-      {isModuleModalOpen &&
-        createPortal(
-          <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-            <div className="w-full max-w-lg bg-white dark:bg-gray-900 rounded-3xl shadow-2xl border border-gray-200 dark:border-gray-800 overflow-hidden">
+      <DraggableBottomSheet
+        isOpen={isModuleModalOpen}
+        onClose={() => setIsModuleModalOpen(false)}
+        expandable={false}
+        maxWidth="max-w-lg"
+      >
+        <div className="overflow-y-auto flex-1 pb-[env(safe-area-inset-bottom,0px)]">
               <div className="p-5 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between">
                 <h2 className="text-lg font-black text-gray-900 dark:text-white">
                   {editingModule ? `Editar Módulo: ${editingModule.nombre}` : 'Nuevo Módulo en BD'}
@@ -2151,18 +2239,19 @@ const Roles = () => {
                   </button>
                 </div>
               </form>
-            </div>
-          </div>,
-          document.body
-        )}
+        </div>
+      </DraggableBottomSheet>
 
       {/* ================================================================= */}
-      {/* MODAL 5: CREAR PERMISO EN UN MÓDULO                               */}
+      {/* MODAL 5: CREAR PERMISO EN UN MÓDULO (Draggable Bottom Sheet)      */}
       {/* ================================================================= */}
-      {isPermisoModalOpen &&
-        createPortal(
-          <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-            <div className="w-full max-w-lg bg-white dark:bg-gray-900 rounded-3xl shadow-2xl border border-gray-200 dark:border-gray-800 overflow-hidden">
+      <DraggableBottomSheet
+        isOpen={isPermisoModalOpen}
+        onClose={() => setIsPermisoModalOpen(false)}
+        expandable={false}
+        maxWidth="max-w-lg"
+      >
+        <div className="overflow-y-auto flex-1 pb-[env(safe-area-inset-bottom,0px)]">
               <div className="p-5 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between">
                 <h2 className="text-lg font-black text-gray-900 dark:text-white">Nuevo Permiso</h2>
                 <button
@@ -2266,10 +2355,8 @@ const Roles = () => {
                   </button>
                 </div>
               </form>
-            </div>
-          </div>,
-          document.body
-        )}
+        </div>
+      </DraggableBottomSheet>
     </div>
   );
 };

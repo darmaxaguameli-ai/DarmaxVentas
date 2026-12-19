@@ -2,6 +2,7 @@ import { useState } from 'react';
 import Swal from 'sweetalert2';
 import { useHaptic } from '../../hooks/useHaptic';
 import { MdPayments, MdStyle, MdPlayArrow } from 'react-icons/md';
+import DraggableBottomSheet from '../../components/common/DraggableBottomSheet';
 
 const StartDayModal = ({ onStartSession, hideTags = false }) => {
   const [amount, setAmount] = useState('');
@@ -38,19 +39,23 @@ const StartDayModal = ({ onStartSession, hideTags = false }) => {
   };
 
   return (
-    <div className="fixed inset-0 bg-black/60 backdrop-blur-md z-[1000] flex items-end sm:items-center justify-center p-4 animate-in fade-in duration-300">
-      <div className="bg-white dark:bg-gray-800 rounded-[2.5rem] shadow-2xl w-full max-w-md overflow-hidden flex flex-col animate-in slide-in-from-bottom-10 duration-500">
-        
+    <DraggableBottomSheet
+      isOpen={true}
+      dismissible={false}
+      expandable={true}
+      maxWidth="max-w-md"
+      sheetClassName="bg-white dark:bg-gray-800 sm:rounded-[2.5rem]"
+    >
         {/* Header Visual */}
-        <div className="bg-primary/5 p-8 text-center border-b border-primary/10">
-            <div className="w-20 h-20 bg-primary text-white rounded-3xl flex items-center justify-center mx-auto mb-4 shadow-xl shadow-primary/20 rotate-3">
-                <MdPayments className="text-4xl" />
+        <div className="bg-primary/5 p-6 sm:p-8 text-center border-b border-primary/10 shrink-0">
+            <div className="w-16 h-16 sm:w-20 sm:h-20 bg-primary text-white rounded-3xl flex items-center justify-center mx-auto mb-3 sm:mb-4 shadow-xl shadow-primary/20 rotate-3">
+                <MdPayments className="text-3xl sm:text-4xl" />
             </div>
             <h2 className="text-2xl font-black text-gray-800 dark:text-white uppercase tracking-tight">Abrir Caja</h2>
             <p className="text-sm text-gray-500 font-bold uppercase tracking-widest mt-1">Inicio de Jornada</p>
         </div>
         
-        <div className="p-8 space-y-6">
+        <div className="p-6 sm:p-8 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))] space-y-6 overflow-y-auto overscroll-contain flex-1">
             <div className="space-y-2">
                 <label className="text-[10px] font-black uppercase text-gray-400 ml-4 tracking-[0.2em]">Efectivo Inicial</label>
                 <div className="relative group">
@@ -94,8 +99,7 @@ const StartDayModal = ({ onStartSession, hideTags = false }) => {
                 Comenzar Turno
             </button>
         </div>
-      </div>
-    </div>
+    </DraggableBottomSheet>
   );
 };
 

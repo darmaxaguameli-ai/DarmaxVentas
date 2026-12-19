@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, Suspense } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import GestionSidebar from "./GestionSidebar";
 import GestionWaterBackground from "./components/GestionWaterBackground";
@@ -198,14 +198,23 @@ const GestionDashboard = () => {
           onClose={() => setIsSearchOpen(false)} 
         />
 
-        {/* Canvas de Contenido Principal sin salto de scroll y con holgura para botones flotantes superiores */}
+        {/* Canvas de Contenido Principal sin salto de scroll y con holgura para botones flotantes superiores e inferiores */}
         <main 
           ref={mainContentRef} 
-          className="relative z-10 flex-1 min-w-0 p-4 sm:p-6 md:p-8 md:pl-5 overflow-y-auto overscroll-contain pt-20 sm:pt-20 md:pt-24 lg:pt-24 pb-16 md:pb-8"
+          className="relative z-10 flex-1 min-w-0 p-4 sm:p-6 md:p-8 md:pl-5 overflow-y-auto overscroll-contain pt-20 sm:pt-20 md:pt-24 lg:pt-24 pb-[calc(6.5rem+env(safe-area-inset-bottom,0px))] md:pb-8"
         >
           <NotificationProvider>
             <NotificationController />
-            <Outlet />
+            <Suspense
+              fallback={
+                <div className="min-h-[50vh] w-full flex flex-col items-center justify-center gap-3 p-6">
+                  <div className="w-8 h-8 rounded-full border-3 border-primary/20 border-t-primary animate-spin" />
+                  <span className="text-xs font-bold uppercase tracking-widest text-gray-400">Cargando módulo...</span>
+                </div>
+              }
+            >
+              <Outlet />
+            </Suspense>
           </NotificationProvider>
         </main>
       </div>

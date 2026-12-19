@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import DraggableBottomSheet from '../../components/common/DraggableBottomSheet';
 
 const CashDrawerModal = ({ isOpen, onClose, onConfirm, defaultType = 'in' }) => {
   const [amount, setAmount] = useState('');
@@ -35,22 +36,21 @@ const CashDrawerModal = ({ isOpen, onClose, onConfirm, defaultType = 'in' }) => 
   if (!isOpen) return null;
 
   return (
-    <div 
-        className="fixed inset-0 bg-black bg-opacity-60 z-50 flex justify-center items-center p-4"
-        onClick={onClose}
+    <DraggableBottomSheet
+      isOpen={isOpen}
+      onClose={onClose}
+      expandable={false}
+      maxWidth="max-w-md"
+      sheetClassName="bg-white dark:bg-gray-800"
     >
-      <div 
-        className="bg-white dark:bg-gray-800 rounded-2xl shadow-xl w-full max-w-md transform transition-all animate-fade-in-up"
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-center justify-between p-4 border-b border-gray-200 dark:border-gray-700">
+        <div className="flex items-center justify-between p-4 border-b border-gray-200 dark:border-gray-700 shrink-0">
             <h3 className="text-xl font-bold">Movimiento de Caja</h3>
             <button onClick={onClose} className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300">
                 <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12"></path></svg>
             </button>
         </div>
 
-        <div className="p-6">
+        <div className="p-6 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))] overflow-y-auto overscroll-contain">
             <div className="flex justify-center mb-6">
                 <div className="bg-gray-200 dark:bg-gray-700 p-1 rounded-lg flex">
                     <button onClick={() => setType('in')} className={`px-6 py-2 rounded-md text-sm font-semibold transition-colors ${type === 'in' ? 'bg-white dark:bg-gray-900 shadow' : 'hover:bg-white/50 dark:hover:bg-gray-900/50'}`}>Ingreso</button>
@@ -89,8 +89,7 @@ const CashDrawerModal = ({ isOpen, onClose, onConfirm, defaultType = 'in' }) => 
                 <button onClick={handleConfirm} className="px-6 py-3 font-semibold text-white bg-primary rounded-lg hover:bg-primary-dark transition-colors">Confirmar Movimiento</button>
             </div>
         </div>
-      </div>
-    </div>
+    </DraggableBottomSheet>
   );
 };
 

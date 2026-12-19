@@ -4,6 +4,7 @@ import { PDFDownloadLink, PDFViewer } from "@react-pdf/renderer";
 import CotizadorDistribuidoresPDF from "../pages/Gestion/components/pdf/CotizadorDistribuidoresPDF";
 import Swal from "sweetalert2";
 import { createSolicitud, fetchSolicitudByFolio, updateSolicitud, fetchSolicitudes, deleteSolicitud } from "@/api/apiClient";
+import DraggableBottomSheet from "./common/DraggableBottomSheet";
 
 const todayMX = () => {
   const d = new Date();
@@ -48,99 +49,180 @@ const ProviderPriceList = ({ products, providerId, onAddToQuote }) => {
     if (!products || products.length === 0) {
         return (
             <div className="text-center py-4">
-                <p className="text-gray-400 dark:text-gray-500">No hay productos definidos para este proveedor.</p>
+                <p className="text-gray-400 dark:text-gray-500 text-sm">No hay productos definidos para este proveedor.</p>
             </div>
         );
     }
 
     return (
-        <div className="overflow-y-auto rounded-lg border border-gray-200 dark:border-gray-700 max-h-96">
-            <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
-                <thead className="bg-gray-50 dark:bg-gray-800 sticky top-0">
-                    <tr>
-                        <th scope="col" className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">Producto</th>
-                        <th scope="col" className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">SKU/Clave</th>
-                        <th scope="col" className="px-4 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">Precio</th>
-                        <th scope="col" className="relative px-4 py-3">
-                            <span className="sr-only">Agregar</span>
-                        </th>
-                    </tr>
-                </thead>
-                <tbody className="bg-white dark:bg-gray-900 divide-y divide-gray-200 dark:divide-gray-700">
-                    {products.map((product) => {
-                        const providerDetails = product.proveedores?.[providerId];
-                        if (!providerDetails) return null;
+        <div className="rounded-xl border border-gray-200 dark:border-gray-700 max-h-80 sm:max-h-96 overflow-y-auto overscroll-contain">
+            {/* Vista Móvil: Tarjetas táctiles sin recorte horizontal */}
+            <div className="sm:hidden divide-y divide-gray-200 dark:divide-gray-700 bg-white dark:bg-gray-900">
+                {products.map((product) => {
+                    const providerDetails = product.proveedores?.[providerId];
+                    if (!providerDetails) return null;
 
-                        return (
-                            <tr key={product.id} className="hover:bg-gray-50 dark:hover:bg-gray-800">
-                                <td className="px-4 py-4 whitespace-nowrap">
-                                    <div className="text-sm font-medium text-gray-900 dark:text-white">{product.internoNombre}</div>
-                                    <div className="text-xs text-gray-500">{providerDetails.nombre || ''}</div>
-                                </td>
-                                <td className="px-4 py-4 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">{providerDetails.sku || providerDetails.clave}</td>
-                                <td className="px-4 py-4 whitespace-nowrap text-right text-sm font-medium text-gray-900 dark:text-white">{money(providerDetails.precio)}</td>
-                                <td className="px-4 py-4 whitespace-nowrap text-right text-sm font-medium">
-                                    <button
-                                        onClick={() => onAddToQuote(product.id)}
-                                        className="text-primary hover:text-primary-dark font-bold text-xs"
-                                    >
-                                        + AGREGAR
-                                    </button>
-                                </td>
-                            </tr>
-                        );
-                    })}
-                </tbody>
-            </table>
+                    return (
+                        <div key={product.id} className="p-3 flex items-center justify-between gap-3">
+                            <div className="min-w-0 flex-1">
+                                <p className="text-xs font-bold text-gray-900 dark:text-white leading-snug break-words">
+                                    {product.internoNombre}
+                                </p>
+                                {providerDetails.nombre && (
+                                    <p className="text-[11px] text-gray-500 dark:text-gray-400 truncate mt-0.5">
+                                        {providerDetails.nombre}
+                                    </p>
+                                )}
+                                <div className="flex flex-wrap items-center gap-2 mt-1">
+                                    {(providerDetails.sku || providerDetails.clave) && (
+                                        <span className="text-[11px] font-mono text-gray-500 dark:text-gray-400 bg-gray-100 dark:bg-gray-800 px-1.5 py-0.5 rounded">
+                                            {providerDetails.sku || providerDetails.clave}
+                                        </span>
+                                    )}
+                                    <span className="text-xs font-black text-emerald-600 dark:text-emerald-400">
+                                        {money(providerDetails.precio)}
+                                    </span>
+                                </div>
+                            </div>
+                            <button
+                                type="button"
+                                onClick={() => onAddToQuote(product.id)}
+                                className="shrink-0 px-3 py-2 rounded-xl bg-primary/10 text-primary hover:bg-primary hover:text-white font-black text-xs active:scale-95 transition-all"
+                            >
+                                + Agregar
+                            </button>
+                        </div>
+                    );
+                })}
+            </div>
+
+            {/* Vista Escritorio: Tabla con scroll horizontal seguro */}
+            <div className="hidden sm:block overflow-x-auto">
+                <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+                    <thead className="bg-gray-50 dark:bg-gray-800 sticky top-0">
+                        <tr>
+                            <th scope="col" className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">Producto</th>
+                            <th scope="col" className="px-4 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">SKU/Clave</th>
+                            <th scope="col" className="px-4 py-3 text-right text-xs font-medium text-gray-500 dark:text-gray-300 uppercase tracking-wider">Precio</th>
+                            <th scope="col" className="relative px-4 py-3">
+                                <span className="sr-only">Agregar</span>
+                            </th>
+                        </tr>
+                    </thead>
+                    <tbody className="bg-white dark:bg-gray-900 divide-y divide-gray-200 dark:divide-gray-700">
+                        {products.map((product) => {
+                            const providerDetails = product.proveedores?.[providerId];
+                            if (!providerDetails) return null;
+
+                            return (
+                                <tr key={product.id} className="hover:bg-gray-50 dark:hover:bg-gray-800">
+                                    <td className="px-4 py-3">
+                                        <div className="text-sm font-medium text-gray-900 dark:text-white">{product.internoNombre}</div>
+                                        <div className="text-xs text-gray-500">{providerDetails.nombre || ''}</div>
+                                    </td>
+                                    <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-500 dark:text-gray-400">{providerDetails.sku || providerDetails.clave}</td>
+                                    <td className="px-4 py-3 whitespace-nowrap text-right text-sm font-medium text-gray-900 dark:text-white">{money(providerDetails.precio)}</td>
+                                    <td className="px-4 py-3 whitespace-nowrap text-right text-sm font-medium">
+                                        <button
+                                            type="button"
+                                            onClick={() => onAddToQuote(product.id)}
+                                            className="text-primary hover:text-primary-dark font-bold text-xs"
+                                        >
+                                            + AGREGAR
+                                        </button>
+                                    </td>
+                                </tr>
+                            );
+                        })}
+                    </tbody>
+                </table>
+            </div>
         </div>
     );
 };
 
 const FolioListModal = ({ folios, isLoading, onClose, onLoad, onDelete }) => {
     return (
-        <div className="fixed inset-0 bg-black/50 z-50 flex justify-center items-center p-4">
-            <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-xl w-full max-w-4xl max-h-[90vh] flex flex-col">
-                <div className="flex justify-between items-center p-4 border-b border-gray-200 dark:border-gray-700">
+        <DraggableBottomSheet
+            isOpen={true}
+            onClose={onClose}
+            expandable={true}
+            maxWidth="max-w-4xl"
+            sheetClassName="bg-white dark:bg-gray-800"
+        >
+                <div className="flex justify-between items-center p-4 border-b border-gray-200 dark:border-gray-700 shrink-0">
                     <h3 className="text-lg font-bold">Folios Guardados</h3>
-                    <button onClick={onClose} className="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-700">
+                    <button type="button" onClick={onClose} className="p-2 rounded-full hover:bg-gray-100 dark:hover:bg-gray-700">
                         <span className="material-symbols-outlined">close</span>
                     </button>
                 </div>
-                <div className="overflow-y-auto custom-scrollbar">
+                <div className="overflow-y-auto overscroll-contain custom-scrollbar flex-1 pb-[max(1rem,env(safe-area-inset-bottom,0px))]">
                     {isLoading ? (
                         <div className="p-8 text-center">Cargando folios...</div>
-                    ) : folios.length === 0 ? (
+                    ) : !folios || folios.length === 0 ? (
                         <div className="p-8 text-center text-gray-500">No se encontraron folios guardados.</div>
                     ) : (
-                        <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
-                            <thead className="bg-gray-50 dark:bg-gray-900 sticky top-0">
-                                <tr>
-                                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Folio</th>
-                                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Cliente</th>
-                                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Proveedor</th>
-                                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Fecha</th>
-                                    <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Acciones</th>
-                                </tr>
-                            </thead>
-                            <tbody className="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
+                        <>
+                            {/* Vista Móvil de Folios */}
+                            <div className="sm:hidden p-3 space-y-2.5">
                                 {folios.map(folio => (
-                                    <tr key={folio.id}>
-                                        <td className="px-6 py-4 whitespace-nowrap font-mono font-bold">#{String(folio.folio).padStart(4, '0')}</td>
-                                        <td className="px-6 py-4 whitespace-nowrap">{folio.billingInfo?.nombre || 'N/A'}</td>
-                                        <td className="px-6 py-4 whitespace-nowrap">{folio.providerLabel}</td>
-                                        <td className="px-6 py-4 whitespace-nowrap">{new Date(folio.fecha).toLocaleDateString('es-MX')}</td>
-                                        <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium space-x-2">
-                                            <button onClick={() => onLoad(folio.folio)} className="btn-secondary py-1 px-3 text-xs">Cargar</button>
-                                            <button onClick={() => onDelete(folio.id)} className="btn-danger py-1 px-3 text-xs">Borrar</button>
-                                        </td>
-                                    </tr>
+                                    <div key={folio.id} className="p-3.5 rounded-2xl bg-gray-50 dark:bg-gray-900/60 border border-gray-200/80 dark:border-gray-700 flex items-center justify-between gap-3">
+                                        <div className="min-w-0">
+                                            <div className="flex items-center gap-2">
+                                                <span className="font-mono font-black text-xs text-primary bg-primary/10 px-2 py-0.5 rounded-md">
+                                                    #{String(folio.folio).padStart(4, '0')}
+                                                </span>
+                                                <span className="text-[11px] text-gray-500">
+                                                    {folio.fecha ? new Date(folio.fecha).toLocaleDateString('es-MX') : ''}
+                                                </span>
+                                            </div>
+                                            <p className="text-xs font-bold text-gray-900 dark:text-white truncate mt-1">
+                                                {folio.billingInfo?.nombre || 'N/A'}
+                                            </p>
+                                            <p className="text-[11px] text-gray-500 truncate">{folio.providerLabel}</p>
+                                        </div>
+                                        <div className="flex items-center gap-1.5 shrink-0">
+                                            <button type="button" onClick={() => onLoad(folio.folio)} className="px-3 py-2 rounded-xl bg-primary text-white text-xs font-bold active:scale-95">Cargar</button>
+                                            <button type="button" onClick={() => onDelete(folio.id)} className="p-2 rounded-xl bg-red-50 dark:bg-red-900/30 text-red-600 dark:text-red-400 active:scale-95" aria-label="Borrar">
+                                                <span className="material-symbols-outlined text-base">delete</span>
+                                            </button>
+                                        </div>
+                                    </div>
                                 ))}
-                            </tbody>
-                        </table>
+                            </div>
+
+                            {/* Vista Escritorio de Folios */}
+                            <div className="hidden sm:block overflow-x-auto">
+                                <table className="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+                                    <thead className="bg-gray-50 dark:bg-gray-900 sticky top-0">
+                                        <tr>
+                                            <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Folio</th>
+                                            <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Cliente</th>
+                                            <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Proveedor</th>
+                                            <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Fecha</th>
+                                            <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Acciones</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody className="bg-white dark:bg-gray-800 divide-y divide-gray-200 dark:divide-gray-700">
+                                        {folios.map(folio => (
+                                            <tr key={folio.id}>
+                                                <td className="px-6 py-4 whitespace-nowrap font-mono font-bold">#{String(folio.folio).padStart(4, '0')}</td>
+                                                <td className="px-6 py-4 whitespace-nowrap">{folio.billingInfo?.nombre || 'N/A'}</td>
+                                                <td className="px-6 py-4 whitespace-nowrap">{folio.providerLabel}</td>
+                                                <td className="px-6 py-4 whitespace-nowrap">{folio.fecha ? new Date(folio.fecha).toLocaleDateString('es-MX') : ''}</td>
+                                                <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium space-x-2">
+                                                    <button type="button" onClick={() => onLoad(folio.folio)} className="btn-secondary py-1 px-3 text-xs">Cargar</button>
+                                                    <button type="button" onClick={() => onDelete(folio.id)} className="btn-danger py-1 px-3 text-xs">Borrar</button>
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        </>
                     )}
                 </div>
-            </div>
-        </div>
+        </DraggableBottomSheet>
     );
 };
 
@@ -205,14 +287,9 @@ export default function CotizadorDistribuidores() {
   };
   
   const handleLoadSolicitud = (folioNum) => {
-    setSearchFolio(folioNum);
-    setTimeout(() => {
-        const searchButton = document.getElementById('btn-search-folio');
-        if (searchButton) {
-            searchButton.click();
-        }
-    }, 100);
+    setSearchFolio(String(folioNum));
     setIsFolioListVisible(false);
+    handleFetchSolicitud(folioNum);
   };
 
   const handleProviderChange = (e) => {
@@ -226,16 +303,16 @@ export default function CotizadorDistribuidores() {
     if (!searchTerm) {
       return PRODUCTS;
     }
+    const searchTermLower = searchTerm.toLowerCase();
     return PRODUCTS.filter(p => {
         const providerDetails = p.proveedores?.[providerFilter];
-        const searchTermLower = searchTerm.toLowerCase();
 
-        const internalNameMatch = p.internoNombre.toLowerCase().includes(searchTermLower);
+        const internalNameMatch = p.internoNombre?.toLowerCase().includes(searchTermLower);
         const providerNameMatch = providerDetails?.nombre?.toLowerCase().includes(searchTermLower);
         const skuMatch = providerDetails?.sku?.toLowerCase().includes(searchTermLower);
         const claveMatch = providerDetails?.clave?.toLowerCase().includes(searchTermLower);
 
-        return internalNameMatch || providerNameMatch || skuMatch || claveMatch;
+        return Boolean(internalNameMatch || providerNameMatch || skuMatch || claveMatch);
     });
   }, [PRODUCTS, providerFilter, searchTerm]);
 
@@ -327,29 +404,44 @@ export default function CotizadorDistribuidores() {
     }));
   };
 
-  const handleFetchSolicitud = async () => {
-    if (!searchFolio) {
+  const handleFetchSolicitud = async (folioOverride) => {
+    const folioToFetch = folioOverride !== undefined && typeof folioOverride !== 'object'
+      ? folioOverride
+      : searchFolio;
+
+    if (!folioToFetch) {
       Swal.fire("Error", "Por favor, ingrese un número de folio.", "error");
       return;
     }
     try {
-      const solicitud = await fetchSolicitudByFolio(searchFolio);
-      
-      const provider = PROVIDERS.find(p => p.label === solicitud.providerLabel);
-      const providerId = provider ? provider.id : solicitud.providerLabel.toLowerCase();
+      const solicitud = await fetchSolicitudByFolio(folioToFetch);
+      if (!solicitud) {
+        Swal.fire("Error", `No se encontró ninguna solicitud con el folio ${folioToFetch}.`, "error");
+        return;
+      }
+
+      const rawLabel = solicitud.providerLabel || "";
+      const provider = PROVIDERS.find(p => p.label === rawLabel || p.id === rawLabel.toLowerCase());
+      const providerId = provider ? provider.id : (PROVIDERS[0]?.id || "jimaja");
       const currentProviderProducts = PRODUCTS_BY_PROVIDER[providerId] ?? [];
 
-      setFecha(new Date(solicitud.fecha).toLocaleDateString('es-MX', { day: '2-digit', month: '2-digit', year: 'numeric' }));
-      setBillingInfo(solicitud.billingInfo);
-      setNotes(solicitud.notes);
+      setFecha(solicitud.fecha ? new Date(solicitud.fecha).toLocaleDateString('es-MX', { day: '2-digit', month: '2-digit', year: 'numeric' }) : todayMX());
+      setBillingInfo(solicitud.billingInfo || {
+        nombre: "SOLUCIONES ESTRATEGICAS MAXDAR",
+        rfc: "SEM240517KF2",
+        cp: "57170",
+        regimenFiscal: "Régimen Simplificado de Confianza",
+      });
+      setNotes(solicitud.notes ?? "");
       setProviderFilter(providerId);
       
-      const newItems = solicitud.items.map(item => {
+      const rawItems = Array.isArray(solicitud.items) ? solicitud.items : [];
+      const newItems = rawItems.map(item => {
         const product = currentProviderProducts.find(p => p.internoNombre === item.internoNombre);
         return {
             id: Date.now() + Math.random(),
             productId: product ? product.id : null,
-            qty: item.qty,
+            qty: item.qty || 1,
         };
       }).filter(item => item.productId);
 
@@ -416,10 +508,10 @@ export default function CotizadorDistribuidores() {
     folio: savedSolicitud?.folio || null, // Folio de la solicitud guardada
   }), [fecha, billingInfo, finalItemsForPdf, mode, providerLabel, notes, savedSolicitud]);
 
-  const doc = <CotizadorDistribuidoresPDF data={pdfData} />;
+  const doc = useMemo(() => <CotizadorDistribuidoresPDF data={pdfData} />, [pdfData]);
 
   return (
-    <div className="flex flex-col h-full overflow-hidden">
+    <div className="flex flex-col lg:h-full lg:overflow-hidden">
       {isFolioListVisible && (
           <FolioListModal
               folios={folioList}
@@ -429,51 +521,61 @@ export default function CotizadorDistribuidores() {
               onDelete={handleDeleteSolicitud}
           />
       )}
-      {/* Bento Card: Encabezado Cotizador para Distribuidores */}
-      <div className="p-5 sm:p-6 lg:p-7 bg-white/90 dark:bg-gray-800/90 backdrop-blur-xl rounded-3xl shadow-xs border border-gray-100 dark:border-gray-700/80 mb-5 sm:mb-6 transition-all">
-        <div className="flex flex-col xl:flex-row justify-between items-start xl:items-center gap-4">
-          <div className="space-y-1">
-            <h1 className="text-2xl sm:text-3xl font-black tracking-tight text-gray-900 dark:text-white">
-              Cotizador para Distribuidores
-            </h1>
-            <p className="text-xs sm:text-sm font-medium text-gray-500 dark:text-gray-400">
-              Genera y administra cotizaciones y solicitudes de materiales para proveedores
-            </p>
+      {/* Cabecera compacta en móvil (hace scroll natural con la página) y fija en escritorio */}
+      <div className="p-3.5 sm:p-5 bg-white/90 dark:bg-gray-800/90 backdrop-blur-xl rounded-2xl sm:rounded-3xl shadow-xs border border-gray-100 dark:border-gray-700/80 mb-4 sm:mb-5 shrink-0 transition-all">
+        <div className="flex flex-col xl:flex-row justify-between items-stretch xl:items-center gap-3 sm:gap-4">
+          <div className="flex items-center justify-between gap-2 min-w-0">
+            <div className="min-w-0">
+              <h1 className="text-lg sm:text-2xl font-black tracking-tight text-gray-900 dark:text-white leading-tight truncate">
+                Cotizador Distribuidores
+              </h1>
+              <p className="hidden sm:block text-xs sm:text-sm font-medium text-gray-500 dark:text-gray-400 truncate">
+                Genera y administra cotizaciones y solicitudes de materiales para proveedores
+              </p>
+            </div>
+            {savedSolicitud && (
+              <span className="sm:hidden shrink-0 px-2.5 py-1 rounded-full text-[11px] font-black bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800">
+                #{String(savedSolicitud.folio).padStart(4, '0')}
+              </span>
+            )}
           </div>
-          <div className="flex flex-wrap items-center gap-2.5 w-full xl:w-auto">
+          <div className="flex items-center gap-2 overflow-x-auto pb-0.5 -mx-1 px-1 sm:mx-0 sm:px-0 sm:pb-0 sm:flex-wrap [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             <button
+              type="button"
               onClick={handleNewSolicitud}
-              className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-bold bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 border border-gray-200/80 dark:border-gray-700 shadow-xs hover:bg-gray-50 dark:hover:bg-gray-700/60 active:scale-95 transition-all"
+              className="shrink-0 inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:px-4 sm:py-2.5 rounded-xl sm:rounded-2xl text-xs sm:text-sm font-bold bg-gray-100/80 dark:bg-gray-700/60 text-gray-700 dark:text-gray-200 border border-gray-200/80 dark:border-gray-700 shadow-2xs hover:bg-gray-200/70 dark:hover:bg-gray-700 active:scale-95 transition-all"
             >
-              <span className="material-symbols-outlined text-lg">add_circle</span>
+              <span className="material-symbols-outlined text-base sm:text-lg">add_circle</span>
               <span>Nuevo</span>
             </button>
             <button
+              type="button"
               onClick={handleOpenFolioList}
-              className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-bold bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 border border-gray-200/80 dark:border-gray-700 shadow-xs hover:bg-gray-50 dark:hover:bg-gray-700/60 active:scale-95 transition-all"
+              className="shrink-0 inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:px-4 sm:py-2.5 rounded-xl sm:rounded-2xl text-xs sm:text-sm font-bold bg-gray-100/80 dark:bg-gray-700/60 text-gray-700 dark:text-gray-200 border border-gray-200/80 dark:border-gray-700 shadow-2xs hover:bg-gray-200/70 dark:hover:bg-gray-700 active:scale-95 transition-all"
             >
-              <span className="material-symbols-outlined text-lg">list_alt</span>
-              <span>Ver Folios</span>
+              <span className="material-symbols-outlined text-base sm:text-lg">list_alt</span>
+              <span>Folios</span>
             </button>
             <button
+              type="button"
               onClick={handleSaveSolicitud}
               disabled={isSaving}
-              className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-bold transition-all active:scale-95 shadow-xs border ${
+              className={`shrink-0 inline-flex items-center justify-center gap-1.5 px-3 py-2 sm:px-4 sm:py-2.5 rounded-xl sm:rounded-2xl text-xs sm:text-sm font-bold transition-all active:scale-95 shadow-2xs border ${
                 savedSolicitud
                   ? "bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800"
                   : "bg-white dark:bg-gray-800 text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700/60 border-gray-200/80 dark:border-gray-700"
               }`}
             >
               {isSaving ? (
-                <span>Guardando...</span>
+                <span>...</span>
               ) : savedSolicitud ? (
                 <>
-                  <span className="material-symbols-outlined text-lg text-emerald-600 dark:text-emerald-400">check</span>
+                  <span className="material-symbols-outlined text-base sm:text-lg text-emerald-600 dark:text-emerald-400">check</span>
                   <span className="truncate">Folio {String(savedSolicitud.folio).padStart(4, '0')}</span>
                 </>
               ) : (
                 <>
-                  <span className="material-symbols-outlined text-lg">save</span>
+                  <span className="material-symbols-outlined text-base sm:text-lg">save</span>
                   <span>Guardar</span>
                 </>
               )}
@@ -481,12 +583,12 @@ export default function CotizadorDistribuidores() {
             <PDFDownloadLink
               document={doc}
               fileName={`Solicitud-Materiales-${billingInfo.nombre || "cliente"}-${savedSolicitud?.folio ? String(savedSolicitud.folio).padStart(4, '0') : "Borrador"}.pdf`}
-              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 bg-primary hover:bg-primary-dark active:bg-primary-dark text-white px-5 py-2.5 rounded-2xl font-bold shadow-md shadow-primary/25 transition-all active:scale-95 text-xs sm:text-sm text-center select-none"
+              className="shrink-0 inline-flex items-center justify-center gap-1.5 bg-primary hover:bg-primary-dark active:bg-primary-dark text-white px-3.5 py-2 sm:px-5 sm:py-2.5 rounded-xl sm:rounded-2xl font-bold shadow-md shadow-primary/25 transition-all active:scale-95 text-xs sm:text-sm text-center select-none"
             >
               {({ loading }) => (
-                <div className="flex items-center gap-2 text-white">
-                  <span className="material-symbols-outlined text-lg">download</span>
-                  <span className="font-bold">{loading ? "..." : "Descargar PDF"}</span>
+                <div className="flex items-center gap-1.5 text-white">
+                  <span className="material-symbols-outlined text-base sm:text-lg">download</span>
+                  <span className="font-bold">{loading ? "..." : "PDF"}</span>
                 </div>
               )}
             </PDFDownloadLink>
@@ -494,25 +596,28 @@ export default function CotizadorDistribuidores() {
         </div>
       </div>
 
-        <div className="flex flex-col lg:flex-row gap-6 h-full overflow-hidden">
-            {/* Formulario (Izquierda) */}
-            <div className="w-full lg:w-1/2 overflow-y-auto custom-scrollbar pr-1 sm:pr-2 pb-24 lg:pb-20">
+        <div className="flex flex-col lg:flex-row gap-4 sm:gap-6 lg:flex-1 lg:min-h-0 lg:overflow-hidden">
+            {/* Formulario (En móvil ocupa el scroll natural completo; en escritorio scroll independiente) */}
+            <div className="w-full lg:w-1/2 lg:overflow-y-auto custom-scrollbar lg:pr-2 pb-6 lg:pb-20">
                 <div className="space-y-4 sm:space-y-6">
                     {/* Tarjeta: Buscar Folio */}
-                    <div className="bg-white dark:bg-gray-800 p-6 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-700 space-y-4">
+                    <div className="bg-white dark:bg-gray-800 p-4 sm:p-6 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-700 space-y-3 sm:space-y-4">
                         <SectionTitle>Buscar Folio</SectionTitle>
-                        <div className="flex items-center gap-3">
-                            <InputGroup 
-                                label="Número de Folio" 
-                                value={searchFolio} 
-                                onChange={(e) => setSearchFolio(e.target.value)} 
-                                placeholder="Ej. 123"
-                                type="number"
-                            />
+                        <div className="flex items-end gap-2.5 sm:gap-3">
+                            <div className="flex-1">
+                                <InputGroup 
+                                    label="Número de Folio" 
+                                    value={searchFolio} 
+                                    onChange={(e) => setSearchFolio(e.target.value)} 
+                                    placeholder="Ej. 123"
+                                    type="number"
+                                />
+                            </div>
                             <button
                                 id="btn-search-folio"
-                                onClick={handleFetchSolicitud}
-                                className="mt-5 bg-blue-500 text-white px-4 py-2 rounded-lg hover:bg-blue-600 transition-colors"
+                                type="button"
+                                onClick={() => handleFetchSolicitud()}
+                                className="bg-blue-500 text-white px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm hover:bg-blue-600 active:scale-95 transition-all shrink-0"
                             >
                                 Buscar
                             </button>
@@ -520,7 +625,7 @@ export default function CotizadorDistribuidores() {
                     </div>
 
                     {/* Solicitud de Productos y Datos Generales */}
-                    <div className="bg-white dark:bg-gray-800 p-6 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-700 space-y-4">
+                    <div className="bg-white dark:bg-gray-800 p-4 sm:p-6 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-700 space-y-4">
                         <SectionTitle>Solicitud de Productos</SectionTitle>
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <InputGroup
@@ -556,7 +661,7 @@ export default function CotizadorDistribuidores() {
                         </div>
                     </div>
 
-                    <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm p-6 border border-gray-200 dark:border-gray-700">
+                    <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm p-4 sm:p-6 border border-gray-200 dark:border-gray-700">
                         <SectionTitle>Detalle de Productos</SectionTitle>
 
                         {/* Selector de Proveedor */}
@@ -601,38 +706,41 @@ export default function CotizadorDistribuidores() {
                                     </div>
                                 ) : (
                                     expandedItemsCotizacion.map((item) => (
-                                        <div key={item.id} className="flex flex-col sm:flex-row items-start sm:items-center gap-2 p-3 bg-gray-50 dark:bg-gray-900/50 rounded-lg">
-                                            <div className="flex-1 w-full">
-                                                <p className="text-sm font-bold text-gray-900 dark:text-white">{item.productDetails?.internoNombre}</p>
-                                                <p className="text-xs text-gray-500 dark:text-gray-400">
+                                        <div key={item.id} className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 p-3 bg-gray-50 dark:bg-gray-900/50 rounded-xl border border-gray-200/60 dark:border-gray-700/60">
+                                            <div className="flex-1 min-w-0">
+                                                <p className="text-sm font-bold text-gray-900 dark:text-white leading-snug">{item.productDetails?.internoNombre}</p>
+                                                <p className="text-xs text-gray-500 dark:text-gray-400 truncate">
                                                     {item.proveedorDetails?.nombre} (Clave: {item.proveedorDetails?.clave})
                                                 </p>
                                             </div>
-                                            <div className="w-full sm:w-20 flex-shrink-0">
-                                                <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">Cant.</label>
-                                                <input
-                                                    type="number"
-                                                    min={1}
-                                                    className="w-full px-3 py-2 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg text-sm text-center text-gray-900 dark:text-white focus:ring-2 focus:ring-primary focus:border-primary outline-none transition-all"
-                                                    value={item.qty}
-                                                    onChange={(e) => updateCotizacionItem(item.id, "qty", parseInt(e.target.value) || 1)}
-                                                />
-                                            </div>
-                                            {mode === "cotizacion" && item.proveedorDetails.precio > 0 && (
-                                                <div className="w-full sm:w-24 flex-shrink-0 text-right">
-                                                    <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">Importe</label>
-                                                    <div className="text-sm font-semibold text-gray-800 dark:text-gray-100">
-                                                        {money(item.qty * item.proveedorDetails.precio)}
-                                                    </div>
+                                            <div className="flex items-end justify-between sm:justify-end gap-2.5">
+                                                <div className="w-24 sm:w-20 flex-shrink-0">
+                                                    <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">Cant.</label>
+                                                    <input
+                                                        type="number"
+                                                        min={1}
+                                                        className="w-full px-3 py-2 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg text-sm text-center text-gray-900 dark:text-white focus:ring-2 focus:ring-primary focus:border-primary outline-none transition-all"
+                                                        value={item.qty}
+                                                        onChange={(e) => updateCotizacionItem(item.id, "qty", parseInt(e.target.value, 10) || 1)}
+                                                    />
                                                 </div>
-                                            )}
-                                            <button
-                                                className="flex-shrink-0 flex items-center justify-center h-10 w-10 mt-5 rounded-lg border border-red-300 dark:border-red-700 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20"
-                                                onClick={() => removeCotizacionItem(item.id)}
-                                                title="Quitar producto"
-                                            >
-                                                <span className="material-symbols-outlined text-base">delete</span>
-                                            </button>
+                                                {mode === "cotizacion" && item.proveedorDetails.precio > 0 && (
+                                                    <div className="w-24 flex-shrink-0 text-right pb-2">
+                                                        <label className="block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1">Importe</label>
+                                                        <div className="text-sm font-semibold text-gray-800 dark:text-gray-100">
+                                                            {money(item.qty * item.proveedorDetails.precio)}
+                                                        </div>
+                                                    </div>
+                                                )}
+                                                <button
+                                                    type="button"
+                                                    className="flex-shrink-0 flex items-center justify-center h-10 w-10 rounded-lg border border-red-300 dark:border-red-700 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 active:scale-95 transition-all"
+                                                    onClick={() => removeCotizacionItem(item.id)}
+                                                    title="Quitar producto"
+                                                >
+                                                    <span className="material-symbols-outlined text-base">delete</span>
+                                                </button>
+                                            </div>
                                         </div>
                                     ))
                                 )}

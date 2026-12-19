@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
-import { createPortal } from 'react-dom';
 import { useAuth } from '../../context/AuthContext';
 import { PERMISSIONS } from '../../constants/permissions';
+import DraggableBottomSheet from '../../components/common/DraggableBottomSheet';
 import { 
     FaPlus, FaCheck, FaTimes, FaExternalLinkAlt, 
     FaCalendarAlt, FaBullhorn, FaTrash, FaEdit, 
@@ -131,8 +131,8 @@ const Marketing = () => {
 
     useEffect(() => { loadData(); }, []);
 
-    const loadData = async () => {
-        setLoading(true);
+    const loadData = async ({ silent = false } = {}) => {
+        if (!silent) setLoading(true);
         try {
             const [postsRes, metricsRes] = await Promise.all([
                 apiClient.get('/marketing'),
@@ -144,8 +144,14 @@ const Marketing = () => {
             console.error('Error loading marketing data:', error);
             toast.error('Error al conectar con la base de datos');
         } finally {
-            setLoading(false);
+            if (!silent) setLoading(false);
         }
+    };
+
+    const patchPostLocal = (updated) => {
+        if (!updated?.id) return;
+        setPosts(prev => prev.map(p => p.id === updated.id ? { ...p, ...updated } : p));
+        setSelectedDetailPost(prev => (prev && prev.id === updated.id ? { ...prev, ...updated } : prev));
     };
 
     const resetFormData = (overrides = {}) => {
@@ -184,17 +190,23 @@ const Marketing = () => {
 
             if (editingPost) {
                 const res = await apiClient.put(`/marketing/${editingPost.id}`, payload);
-                toast.success(requestEdit ? 'Solicitud enviada al administrador' : 'Cambios guardados');
-                if (selectedDetailPost && selectedDetailPost.id === editingPost.id) {
-                    setSelectedDetailPost(res.data);
+                if (res?.data?.id) {
+                    patchPostLocal(res.data);
+                } else {
+                    loadData({ silent: true });
                 }
+                toast.success(requestEdit ? 'Solicitud enviada al administrador' : 'Cambios guardados');
             } else {
-                await apiClient.post('/marketing', payload);
+                const res = await apiClient.post('/marketing', payload);
+                if (res?.data?.id) {
+                    setPosts(prev => [res.data, ...prev]);
+                } else {
+                    loadData({ silent: true });
+                }
                 toast.success('Nueva actividad de marketing registrada');
             }
             setShowModal(false);
             setEditingPost(null);
-            loadData();
         } catch (error) {
             Swal.fire('Error', 'No se pudo guardar la actividad', 'error');
         }
@@ -203,9 +215,18 @@ const Marketing = () => {
     const handleSaveMetric = async (e) => {
         e.preventDefault();
         try {
-            await apiClient.post('/marketing/metrics', metricFormData);
+            const res = await apiClient.post('/marketing/metrics', metricFormData);
             setShowMetricsModal(false);
-            loadData();
+            if (res?.data?.id) {
+                setMetrics(prev => {
+                    const exists = prev.some(m => m.id === res.data.id);
+                    return exists
+                        ? prev.map(m => m.id === res.data.id ? res.data : m)
+                        : [res.data, ...prev];
+                });
+            } else {
+                loadData({ silent: true });
+            }
             toast.success('Métrica actualizada correctamente');
         } catch (error) {
             toast.error('No se pudo registrar la métrica');
@@ -213,16 +234,17 @@ const Marketing = () => {
     };
 
     const updateStatus = async (id, newStatus) => {
+        const previousPosts = posts;
+        // Actualización optimista inmediata (sin spinner ni recarga completa)
+        patchPostLocal({ id, status: newStatus });
+        setMobileActiveColumn(newStatus);
         try {
             const res = await apiClient.put(`/marketing/${id}`, { status: newStatus });
-            loadData();
-            if (selectedDetailPost && selectedDetailPost.id === id) {
-                setSelectedDetailPost(res.data);
-            }
-            setMobileActiveColumn(newStatus);
+            if (res?.data?.id) patchPostLocal(res.data);
             toast.success('Estado actualizado');
             if (newStatus === 'PENDIENTE_APROBACION') toast.info('Enviado a revisión para el encargado');
         } catch (error) {
+            setPosts(previousPosts);
             toast.error('Error al mover actividad');
         }
     };
@@ -244,9 +266,10 @@ const Marketing = () => {
                     comentariosAdmin: comment,
                     editAuthorized: false
                 });
-                loadData();
-                if (selectedDetailPost && selectedDetailPost.id === post.id) {
-                    setSelectedDetailPost(res.data);
+                if (res?.data?.id) {
+                    patchPostLocal(res.data);
+                } else {
+                    loadData({ silent: true });
                 }
                 toast.success(approved ? 'Contenido aprobado con éxito' : 'Feedback enviado al creador');
             } catch (error) {
@@ -269,10 +292,10 @@ const Marketing = () => {
         if (result.isConfirmed) {
             try {
                 await apiClient.delete(`/marketing/${id}`);
+                setPosts(prev => prev.filter(p => p.id !== id));
                 if (selectedDetailPost && selectedDetailPost.id === id) {
                     setSelectedDetailPost(null);
                 }
-                loadData();
                 toast.success('Actividad eliminada');
             } catch (e) { toast.error('Error al borrar'); }
         }
@@ -310,20 +333,22 @@ const Marketing = () => {
         const postId = e.dataTransfer.getData("postId");
         if (!postId) return;
         
+        const updateData = {};
+        if (typeof targetStatusOrDate === 'string') {
+            updateData.status = targetStatusOrDate;
+        } else {
+            updateData.fechaEntrega = format(targetStatusOrDate, 'yyyy-MM-dd');
+        }
+        const previousPosts = posts;
+        patchPostLocal({ id: postId, ...updateData });
         try {
-            const updateData = {};
-            if (typeof targetStatusOrDate === 'string') {
-                updateData.status = targetStatusOrDate;
-            } else {
-                updateData.fechaEntrega = format(targetStatusOrDate, 'yyyy-MM-dd');
-            }
             const res = await apiClient.put(`/marketing/${postId}`, updateData);
-            loadData();
-            if (selectedDetailPost && selectedDetailPost.id === postId) {
-                setSelectedDetailPost(res.data);
-            }
+            if (res?.data?.id) patchPostLocal(res.data);
             toast.success('Actividad actualizada');
-        } catch (e) { toast.error('Error al mover'); }
+        } catch (err) {
+            setPosts(previousPosts);
+            toast.error('Error al mover');
+        }
     };
 
     // Renderizado de tarjeta de contenido en el tablero
@@ -793,17 +818,14 @@ const Marketing = () => {
             {/* ====================================================================
                 MODAL DETALLE COMPLETO (Inspirado en Sistemas)
             ==================================================================== */}
-            {selectedDetailPost && createPortal(
-                <div 
-                    className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-5 md:p-6 bg-black/70 backdrop-blur-md animate-fade-in"
-                    onClick={(e) => {
-                        if (e.target === e.currentTarget) setSelectedDetailPost(null);
-                    }}
+            {selectedDetailPost && (
+                <DraggableBottomSheet
+                    isOpen={!!selectedDetailPost}
+                    onClose={() => setSelectedDetailPost(null)}
+                    expandable={true}
+                    maxWidth="max-w-4xl"
+                    sheetClassName="bg-white dark:bg-gray-800"
                 >
-                    <div 
-                        className="bg-white dark:bg-gray-800 rounded-3xl w-full max-w-4xl shadow-2xl border border-gray-100 dark:border-gray-700 flex flex-col max-h-[92vh] sm:max-h-[88vh] overflow-hidden"
-                        onClick={(e) => e.stopPropagation()}
-                    >
                         {/* Cabecera del Detalle */}
                         <div className="px-5 py-4 sm:px-6 sm:py-5 border-b border-gray-100 dark:border-gray-700 bg-gradient-to-r from-slate-50 via-white to-pink-50/20 dark:from-gray-900 dark:via-gray-850 dark:to-pink-950/20 flex items-start justify-between gap-4">
                             <div className="space-y-1.5 min-w-0 flex-1">
@@ -1032,25 +1054,19 @@ const Marketing = () => {
                                 Cerrar
                             </button>
                         </div>
-                    </div>
-                </div>,
-                document.body
+                </DraggableBottomSheet>
             )}
 
             {/* ====================================================================
                 MODAL FORMULARIO DE EDICIÓN / REGISTRO
             ==================================================================== */}
-            {showModal && createPortal(
-                <div 
-                    className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-5 md:p-6 bg-black/70 backdrop-blur-md animate-fade-in"
-                    onClick={(e) => {
-                        if (e.target === e.currentTarget) setShowModal(false);
-                    }}
-                >
-                    <div 
-                        className="bg-white dark:bg-gray-800 rounded-3xl w-full max-w-2xl shadow-2xl border border-gray-100 dark:border-gray-700 flex flex-col max-h-[92vh] sm:max-h-[88vh] overflow-hidden"
-                        onClick={(e) => e.stopPropagation()}
-                    >
+            <DraggableBottomSheet
+                isOpen={showModal}
+                onClose={() => setShowModal(false)}
+                expandable={true}
+                maxWidth="max-w-2xl"
+                sheetClassName="bg-white dark:bg-gray-800"
+            >
                         {/* Cabecera */}
                         <div className="px-6 py-5 border-b border-gray-100 dark:border-gray-700 bg-gray-50/80 dark:bg-gray-900/60 flex justify-between items-center">
                             <div>
@@ -1224,28 +1240,28 @@ const Marketing = () => {
                                 </button>
                             </div>
                         </form>
-                    </div>
-                </div>,
-                document.body
-            )}
+            </DraggableBottomSheet>
 
             {/* ====================================================================
                 MODAL REGISTRO DE SEGUIDORES E IMPACTO
             ==================================================================== */}
-            {showMetricsModal && createPortal(
-                <div 
-                    className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/70 backdrop-blur-md animate-fade-in"
-                    onClick={(e) => {
-                        if (e.target === e.currentTarget) setShowMetricsModal(false);
-                    }}
-                >
-                    <div 
-                        className="bg-white dark:bg-gray-800 p-6 sm:p-7 rounded-3xl shadow-2xl w-full max-w-md border border-gray-100 dark:border-gray-700"
-                        onClick={(e) => e.stopPropagation()}
-                    >
-                        <h2 className="text-base sm:text-lg font-black text-gray-900 dark:text-white mb-4 flex items-center gap-2">
+            <DraggableBottomSheet
+                isOpen={showMetricsModal}
+                onClose={() => setShowMetricsModal(false)}
+                expandable={false}
+                showHandleClose={true}
+                maxWidth="max-w-md"
+                sheetClassName="bg-white dark:bg-gray-800"
+            >
+                <div className="p-6 sm:p-7 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))] overflow-y-auto overscroll-contain">
+                    <div className="flex justify-between items-center mb-4">
+                        <h2 className="text-base sm:text-lg font-black text-gray-900 dark:text-white flex items-center gap-2">
                             <FaChartLine className="text-primary" /> Registrar Seguidores
                         </h2>
+                        <button type="button" onClick={() => setShowMetricsModal(false)} className="hidden sm:flex p-2 text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors" aria-label="Cerrar">
+                            <FaTimes />
+                        </button>
+                    </div>
                         <form onSubmit={handleSaveMetric} className="space-y-4">
                             <div>
                                 <label className="text-[10px] font-black uppercase tracking-wider text-gray-400 mb-1 block">Red Social</label>
@@ -1297,10 +1313,8 @@ const Marketing = () => {
                                 </button>
                             </div>
                         </form>
-                    </div>
-                </div>,
-                document.body
-            )}
+                </div>
+            </DraggableBottomSheet>
         </div>
     );
 };

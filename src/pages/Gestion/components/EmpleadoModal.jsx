@@ -1,64 +1,9 @@
 import { useState, useEffect } from "react";
-import { createPortal } from "react-dom";
 import apiClient from "@/api/apiClient";
-
-// Cabecera interactiva nativa para modales móviles (tirador de píldora central con gestos táctiles de deslizamiento y tap)
-const MobileSheetHeader = ({ isExpanded, onToggleExpand, onClose, canExpand = true }) => {
-  const [touchStartY, setTouchStartY] = useState(0);
-
-  const handleTouchStart = (e) => {
-    setTouchStartY(e.touches[0].clientY);
-  };
-
-  const handleTouchEnd = (e) => {
-    const diff = e.changedTouches[0].clientY - touchStartY;
-    if (diff > 45) {
-      // Deslizar hacia abajo: cerrar/bajar el modal
-      onClose();
-    } else if (diff < -40 && canExpand && !isExpanded) {
-      // Deslizar hacia arriba: expandir
-      onToggleExpand();
-    }
-  };
-
-  const handlePillClick = () => {
-    if (!canExpand) {
-      onClose();
-    } else {
-      onToggleExpand();
-    }
-  };
-
-  return (
-    <div 
-      className="w-full pt-3 pb-2 flex flex-col items-center justify-center sm:hidden select-none touch-manipulation cursor-grab active:cursor-grabbing flex-shrink-0 bg-transparent"
-      onTouchStart={handleTouchStart}
-      onTouchEnd={handleTouchEnd}
-    >
-      <button 
-        type="button"
-        onClick={handlePillClick}
-        className="group flex flex-col items-center justify-center px-8 py-1 active:scale-95 focus:outline-none touch-manipulation"
-        aria-label={canExpand ? (isExpanded ? "Reducir y bajar modal" : "Abrir más el modal") : "Bajar y cerrar modal"}
-      >
-        <div 
-          className={`h-1.5 rounded-full transition-all duration-300 ease-out ${
-            isExpanded 
-              ? 'bg-primary dark:bg-blue-400 w-16 shadow-xs' 
-              : 'bg-gray-300 dark:bg-gray-600 group-hover:bg-gray-400 dark:group-hover:bg-gray-500 w-12'
-          }`} 
-        />
-        <span className="text-[9px] font-bold text-gray-400 dark:text-gray-500 mt-1 uppercase tracking-wider transition-colors group-hover:text-gray-600 dark:group-hover:text-gray-300">
-          {canExpand ? (isExpanded ? 'Toca o desliza para bajar' : 'Toca para abrir más') : 'Desliza para bajar'}
-        </span>
-      </button>
-    </div>
-  );
-};
+import DraggableBottomSheet from "../../../components/common/DraggableBottomSheet";
 
 const EmpleadoModal = ({ onClose, empleadoToEdit, onSave, empleados = [], users = [], roles = [], allStores = [] }) => {
   const [activeTab, setActiveTab] = useState("personal"); // 'personal' | 'laboral' | 'acceso'
-  const [isExpanded, setIsExpanded] = useState(false);
   const [systemAccessEnabled, setSystemAccessEnabled] = useState(!!empleadoToEdit?.userId);
   const [changePassword, setChangePassword] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -209,33 +154,15 @@ const EmpleadoModal = ({ onClose, empleadoToEdit, onSave, empleados = [], users 
   const potentialManagers = (empleados || []).filter(e => e.id !== empleadoToEdit?.id);
   const staffRoles = (localRoles || []).filter(r => r.name !== 'CLIENTE');
 
-  return createPortal(
-    <div 
-      className="fixed inset-0 z-[9999] bg-black/75 backdrop-blur-md flex items-end sm:items-center justify-center p-0 sm:p-4 animate-in fade-in duration-200"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) {
-          setIsExpanded(false);
-          onClose();
-        }
-      }}
+  return (
+    <DraggableBottomSheet
+      isOpen={true}
+      onClose={onClose}
+      expandable={true}
+      maxWidth="max-w-3xl"
+      showHandleClose={true}
+      className="dark:bg-gray-850"
     >
-      <div 
-        className={`bg-white dark:bg-gray-850 rounded-t-3xl sm:rounded-3xl w-full max-w-3xl shadow-2xl border-t sm:border border-gray-200/80 dark:border-gray-700/80 flex flex-col overflow-hidden transition-all duration-300 ease-out ${
-          isExpanded 
-            ? 'h-[96dvh] max-h-[96dvh] sm:max-h-[88vh]' 
-            : 'max-h-[90dvh] sm:max-h-[88vh]'
-        }`}
-        onClick={(e) => e.stopPropagation()}
-      >
-        {/* Cabecera interactiva táctil para móvil (deslizar para bajar/abrir más) */}
-        <MobileSheetHeader 
-          isExpanded={isExpanded}
-          onToggleExpand={() => setIsExpanded(!isExpanded)}
-          onClose={() => {
-            setIsExpanded(false);
-            onClose();
-          }}
-        />
 
         {/* Cabecera Fija del Modal */}
         <div className="px-5 py-4 sm:px-6 sm:py-5 border-b border-gray-100 dark:border-gray-800 bg-gradient-to-r from-slate-50 via-white to-blue-50/40 dark:from-gray-900 dark:via-gray-850 dark:to-blue-950/20 flex items-start justify-between gap-4 flex-shrink-0">
@@ -811,9 +738,7 @@ const EmpleadoModal = ({ onClose, empleadoToEdit, onSave, empleados = [], users 
             </div>
           </div>
         </form>
-      </div>
-    </div>,
-    document.body
+    </DraggableBottomSheet>
   );
 };
 

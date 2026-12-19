@@ -102,6 +102,34 @@
     visibility: visible;
     pointer-events: auto;
   }
+
+  /* Evitar zoom automático molesto de iOS Safari/WebView al tocar inputs menores a 16px */
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]),
+  select,
+  textarea {
+    font-size: max(16px, 1em);
+  }
+
+  /* Piso de legibilidad en celular para etiquetas microscópicas (8px/9px -> 11px) */
+  .text-\[8px\],
+  .text-\[9px\] {
+    font-size: 11px !important;
+    line-height: 1.35 !important;
+  }
+
+  /* Optimización de GPU en celulares gama media: reducir blur extremo sin perder estética glassmorphic */
+  .backdrop-blur-2xl,
+  .backdrop-blur-xl {
+    -webkit-backdrop-filter: blur(8px) !important;
+    backdrop-filter: blur(8px) !important;
+  }
+}
+
+/* En dispositivos táctiles sin hover, nunca dejar invisibles los botones de acciones */
+@media (hover: none) {
+  .opacity-0.group-hover\:opacity-100 {
+    opacity: 1 !important;
+  }
 }
 
 @media (min-width: 768px) {

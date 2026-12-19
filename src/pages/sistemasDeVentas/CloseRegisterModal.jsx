@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { generateEndOfDayReport } from './reportGenerator';
 import { useHaptic } from '../../hooks/useHaptic';
 import { MdLockClock, MdCheckCircle, MdClose, MdTrendingUp, MdTrendingDown, MdAttachMoney, MdStyle } from 'react-icons/md';
+import DraggableBottomSheet from '../../components/common/DraggableBottomSheet';
 
 const CloseRegisterModal = ({ isOpen, onClose, sessionData, onEndSession, hideTags = false }) => {
   const [realCash, setRealCash] = useState('');
@@ -45,11 +46,15 @@ const CloseRegisterModal = ({ isOpen, onClose, sessionData, onEndSession, hideTa
   };
 
   return (
-    <div className="fixed inset-0 bg-black/60 backdrop-blur-md z-[1000] flex items-end sm:items-center justify-center p-4 animate-in fade-in duration-300">
-      <div className="bg-white dark:bg-gray-800 rounded-[2.5rem] shadow-2xl w-full max-w-lg overflow-hidden flex flex-col animate-in slide-in-from-bottom-10 duration-500 max-h-[90vh]">
-        
+    <DraggableBottomSheet
+      isOpen={isOpen}
+      onClose={onClose}
+      expandable={true}
+      maxWidth="max-w-lg"
+      sheetClassName="bg-white dark:bg-gray-800 sm:rounded-[2.5rem]"
+    >
         {/* Header Visual */}
-        <div className="bg-red-50 dark:bg-red-900/10 p-6 text-center border-b border-red-100 dark:border-red-900/20 relative">
+        <div className="bg-red-50 dark:bg-red-900/10 p-5 sm:p-6 text-center border-b border-red-100 dark:border-red-900/20 relative shrink-0">
             <button 
                 onClick={onClose}
                 className="absolute top-4 right-4 p-2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 rounded-full hover:bg-white dark:hover:bg-gray-700 transition-colors"
@@ -161,8 +166,7 @@ const CloseRegisterModal = ({ isOpen, onClose, sessionData, onEndSession, hideTa
                 Finalizar y Cerrar Caja
             </button>
         </div>
-      </div>
-    </div>
+    </DraggableBottomSheet>
   );
 };
 

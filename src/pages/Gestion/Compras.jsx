@@ -16,6 +16,7 @@ import {
     FaPlus, FaSearch, FaCheckCircle, FaTimesCircle, FaExclamationCircle,
     FaMoneyBillWave, FaUniversity, FaCreditCard, FaTimes
 } from 'react-icons/fa';
+import DraggableBottomSheet from '../../components/common/DraggableBottomSheet';
 
 const Compras = () => {
     const { user } = useAuth();
@@ -48,19 +49,19 @@ const Compras = () => {
         } catch (e) { toast.error('Error al cargar empresas'); }
     };
 
-    const loadOrdenes = async () => {
+    const loadOrdenes = async ({ silent = false } = {}) => {
         if (!selectedEmpresa) return;
-        setLoading(true);
+        if (!silent) setLoading(true);
         try {
             const data = await fetchOrdenesCompra(selectedEmpresa.id); 
             setOrdenes(data);
         } catch (e) { toast.error('Error al cargar órdenes'); }
-        finally { setLoading(false); }
+        finally { if (!silent) setLoading(false); }
     };
 
-    const loadCxP = async () => {
+    const loadCxP = async ({ silent = false } = {}) => {
         if (!selectedEmpresa) return;
-        setLoading(true);
+        if (!silent) setLoading(true);
         try {
             const [cxpData, bancosData] = await Promise.all([
                 fetchCxP(selectedEmpresa.id, 'PENDIENTE'),
@@ -69,7 +70,7 @@ const Compras = () => {
             setCxpList(cxpData);
             setBancos(bancosData);
         } catch (e) { toast.error('Error al cargar CxP'); }
-        finally { setLoading(false); }
+        finally { if (!silent) setLoading(false); }
     };
 
     const handleOpenRecepcion = (oc) => {
@@ -92,9 +93,9 @@ const Compras = () => {
                 recibidoPor: user.name,
                 notas: formData.get('notas')
             });
+            setOrdenes(prev => prev.map(oc => oc.id === selectedOrden.id ? { ...oc, status: 'RECIBIDA' } : oc));
             toast.success('Entrada registrada e Inventario actualizado');
             setShowRecepcionModal(false);
-            loadOrdenes();
         } catch (e) { toast.error('Error al registrar recepción'); }
     };
 
@@ -110,9 +111,12 @@ const Compras = () => {
                 referencia: formData.get('referencia'),
                 concepto: formData.get('concepto')
             });
+            setCxpList(prev => prev
+                .map(c => c.id === selectedCxP.id ? { ...c, saldo: Math.max(0, Number(c.saldo) - importe) } : c)
+                .filter(c => Number(c.saldo) > 0.009)
+            );
             toast.success('Pago registrado y Póliza de Egreso generada');
             setShowPagoModal(false);
-            loadCxP();
         } catch (e) { toast.error('Error al procesar pago: ' + e.message); }
     };
 
@@ -325,66 +329,74 @@ const Compras = () => {
             </div>
 
             {/* Modal Recepción */}
-            {showRecepcionModal && selectedOrden && (
-                <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-300">
-                    <div className="bg-white dark:bg-gray-800 p-8 rounded-[3rem] shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto animate-in zoom-in duration-300">
-                        <div className="flex justify-between items-start mb-8">
-                            <h2 className="text-2xl font-black text-gray-800 dark:text-white uppercase tracking-tight flex items-center gap-3"><FaTruckLoading className="text-rose-500" /> Registrar Entrada</h2>
-                            <button onClick={() => setShowRecepcionModal(false)} className="text-gray-400 hover:text-red-500"><FaTimesCircle size={24}/></button>
-                        </div>
-                        <form onSubmit={handleConfirmRecepcion} className="space-y-6">
-                            <div className="bg-gray-50 dark:bg-gray-900/40 p-6 rounded-[2rem] border border-gray-100 dark:border-gray-700 space-y-4">
-                                {selectedOrden.items.map((item, idx) => (
-                                    <div key={idx} className="flex items-center justify-between gap-4 py-3 border-b border-black/5 last:border-0">
-                                        <div><p className="font-black text-xs text-gray-700 dark:text-gray-300 uppercase">{item.producto}</p><p className="text-[10px] text-gray-400 font-bold uppercase tracking-widest">Ordenado: {item.cantidad}</p></div>
-                                        <div className="w-32"><input type="number" name={`qty-${item.productId}`} defaultValue={item.cantidad} required className="w-full input-style text-center font-black text-rose-600" /></div>
-                                    </div>
-                                ))}
-                            </div>
-                            <textarea name="notas" className="w-full input-style text-xs h-24 resize-none" placeholder="Observaciones de la entrega..." />
-                            <button type="submit" className="w-full py-4 bg-rose-500 text-white font-black rounded-2xl uppercase tracking-widest text-[10px] shadow-2xl">Confirmar Entrada y Sumar a Inventario</button>
-                        </form>
+            <DraggableBottomSheet
+                isOpen={showRecepcionModal && !!selectedOrden}
+                onClose={() => setShowRecepcionModal(false)}
+                expandable={true}
+                maxWidth="max-w-2xl"
+                sheetClassName="bg-white dark:bg-gray-800 sm:rounded-[2.5rem]"
+            >
+                <div className="p-6 sm:p-8 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))] overflow-y-auto overscroll-contain flex-1 custom-scrollbar">
+                    <div className="flex justify-between items-start mb-6 sm:mb-8">
+                        <h2 className="text-xl sm:text-2xl font-black text-gray-800 dark:text-white uppercase tracking-tight flex items-center gap-3"><FaTruckLoading className="text-rose-500" /> Registrar Entrada</h2>
+                        <button type="button" onClick={() => setShowRecepcionModal(false)} className="p-1 text-gray-400 hover:text-red-500"><FaTimesCircle size={24}/></button>
                     </div>
+                    <form onSubmit={handleConfirmRecepcion} className="space-y-6">
+                        <div className="bg-gray-50 dark:bg-gray-900/40 p-4 sm:p-6 rounded-[2rem] border border-gray-100 dark:border-gray-700 space-y-4">
+                            {selectedOrden?.items?.map((item, idx) => (
+                                <div key={idx} className="flex items-center justify-between gap-4 py-3 border-b border-black/5 last:border-0">
+                                    <div><p className="font-black text-xs text-gray-700 dark:text-gray-300 uppercase">{item.producto}</p><p className="text-[10px] text-gray-400 font-bold uppercase tracking-widest">Ordenado: {item.cantidad}</p></div>
+                                    <div className="w-28 sm:w-32"><input type="number" name={`qty-${item.productId}`} defaultValue={item.cantidad} required className="w-full input-style text-center font-black text-rose-600" /></div>
+                                </div>
+                            ))}
+                        </div>
+                        <textarea name="notas" className="w-full input-style text-xs h-24 resize-none" placeholder="Observaciones de la entrega..." />
+                        <button type="submit" className="w-full py-4 bg-rose-500 text-white font-black rounded-2xl uppercase tracking-widest text-[10px] shadow-2xl">Confirmar Entrada y Sumar a Inventario</button>
+                    </form>
                 </div>
-            )}
+            </DraggableBottomSheet>
 
             {/* Modal Pago CxP */}
-            {showPagoModal && selectedCxP && (
-                <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-300">
-                    <div className="bg-white dark:bg-gray-800 p-8 rounded-[3rem] shadow-2xl w-full max-w-md animate-in zoom-in duration-300">
-                        <div className="flex justify-between items-start mb-6">
-                            <h2 className="text-2xl font-black text-gray-800 dark:text-white uppercase tracking-tight flex items-center gap-3"><FaMoneyBillWave className="text-emerald-500" /> Aplicar Pago</h2>
-                            <button onClick={() => setShowPagoModal(false)} className="text-gray-400 hover:text-red-500"><FaTimes size={20}/></button>
-                        </div>
-                        <form onSubmit={handleConfirmPago} className="space-y-5">
-                            <div>
-                                <label className="text-[9px] font-black text-gray-400 uppercase tracking-widest mb-1.5 block italic">Proveedor</label>
-                                <p className="font-black text-sm uppercase dark:text-white">{selectedCxP.proveedor.razonSocial}</p>
-                            </div>
-                            <div className="grid grid-cols-2 gap-4">
-                                <div>
-                                    <label className="text-[9px] font-black text-gray-400 uppercase tracking-widest mb-1.5 block italic">Importe a Pagar ($)</label>
-                                    <input type="number" step="0.01" name="importe" defaultValue={selectedCxP.saldo} max={selectedCxP.saldo} required className="w-full input-style font-black text-emerald-600" />
-                                </div>
-                                <div>
-                                    <label className="text-[9px] font-black text-gray-400 uppercase tracking-widest mb-1.5 block italic">Referencia / Folio</label>
-                                    <input name="referencia" className="w-full input-style text-xs font-bold" placeholder="Ej: Transf. 882" />
-                                </div>
-                            </div>
-                            <div>
-                                <label className="text-[9px] font-black text-gray-400 uppercase tracking-widest mb-1.5 block italic">Cuenta de Origen</label>
-                                <select name="cuentaBancariaId" required className="w-full input-style text-[10px] font-black uppercase">
-                                    <option value="">Selecciona Banco...</option>
-                                    {bancos.map(b => <option key={b.id} value={b.id}>{b.banco} - {b.cuenta}</option>)}
-                                </select>
-                            </div>
-                            <button type="submit" className="w-full py-4 bg-emerald-500 text-white font-black rounded-3xl uppercase tracking-widest text-[10px] shadow-2xl shadow-emerald-500/20 flex items-center justify-center gap-2 hover:scale-[1.02] active:scale-95 transition-all">
-                                <FaCheckCircle /> Confirmar Pago y Generar Egreso
-                            </button>
-                        </form>
+            <DraggableBottomSheet
+                isOpen={showPagoModal && !!selectedCxP}
+                onClose={() => setShowPagoModal(false)}
+                expandable={false}
+                maxWidth="max-w-md"
+                sheetClassName="bg-white dark:bg-gray-800 sm:rounded-[2.5rem]"
+            >
+                <div className="p-6 sm:p-8 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))] overflow-y-auto overscroll-contain">
+                    <div className="flex justify-between items-start mb-6">
+                        <h2 className="text-xl sm:text-2xl font-black text-gray-800 dark:text-white uppercase tracking-tight flex items-center gap-3"><FaMoneyBillWave className="text-emerald-500" /> Aplicar Pago</h2>
+                        <button type="button" onClick={() => setShowPagoModal(false)} className="p-1 text-gray-400 hover:text-red-500"><FaTimes size={20}/></button>
                     </div>
+                    <form onSubmit={handleConfirmPago} className="space-y-5">
+                        <div>
+                            <label className="text-[9px] font-black text-gray-400 uppercase tracking-widest mb-1.5 block italic">Proveedor</label>
+                            <p className="font-black text-sm uppercase dark:text-white">{selectedCxP?.proveedor?.razonSocial}</p>
+                        </div>
+                        <div className="grid grid-cols-2 gap-4">
+                            <div>
+                                <label className="text-[9px] font-black text-gray-400 uppercase tracking-widest mb-1.5 block italic">Importe a Pagar ($)</label>
+                                <input type="number" step="0.01" name="importe" defaultValue={selectedCxP?.saldo} max={selectedCxP?.saldo} required className="w-full input-style font-black text-emerald-600" />
+                            </div>
+                            <div>
+                                <label className="text-[9px] font-black text-gray-400 uppercase tracking-widest mb-1.5 block italic">Referencia / Folio</label>
+                                <input name="referencia" className="w-full input-style text-xs font-bold" placeholder="Ej: Transf. 882" />
+                            </div>
+                        </div>
+                        <div>
+                            <label className="text-[9px] font-black text-gray-400 uppercase tracking-widest mb-1.5 block italic">Cuenta de Origen</label>
+                            <select name="cuentaBancariaId" required className="w-full input-style text-[10px] font-black uppercase">
+                                <option value="">Selecciona Banco...</option>
+                                {bancos.map(b => <option key={b.id} value={b.id}>{b.banco} - {b.cuenta}</option>)}
+                            </select>
+                        </div>
+                        <button type="submit" className="w-full py-4 bg-emerald-500 text-white font-black rounded-3xl uppercase tracking-widest text-[10px] shadow-2xl shadow-emerald-500/20 flex items-center justify-center gap-2 hover:scale-[1.02] active:scale-95 transition-all">
+                            <FaCheckCircle /> Confirmar Pago y Generar Egreso
+                        </button>
+                    </form>
                 </div>
-            )}
+            </DraggableBottomSheet>
         </div>
     );
 };

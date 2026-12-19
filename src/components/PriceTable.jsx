@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { useConfig } from '../context/ConfigContext';
+import DraggableBottomSheet from './common/DraggableBottomSheet';
 
 const PriceTable = () => {
     const { waterTypes, servicePrices, loading, error } = useConfig();
@@ -7,17 +8,6 @@ const PriceTable = () => {
     const [isMobileModalOpen, setIsMobileModalOpen] = useState(false);
     const [isDocked, setIsDocked] = useState(false);
     const slotRef = useRef(null);
-
-    // Bloquear scroll de fondo cuando el modal esté abierto
-    useEffect(() => {
-        if (isMobileModalOpen) {
-            const originalOverflow = document.body.style.overflow;
-            document.body.style.overflow = 'hidden';
-            return () => {
-                document.body.style.overflow = originalOverflow;
-            };
-        }
-    }, [isMobileModalOpen]);
 
     // Detección de acople (docking): el botón se transforma justo al coincidir con el header
     useEffect(() => {
@@ -130,75 +120,69 @@ const PriceTable = () => {
 
     return (
         <>
-            {/* --- Modal / Sheet de Lista de Precios en Celulares (cuando se pulsa en modo flotante) --- */}
-            {isMobileModalOpen && (
-                <div 
-                    className="sm:hidden fixed inset-0 z-[150] flex items-end justify-center bg-black/60 backdrop-blur-sm touch-none animate-in fade-in duration-200"
-                    onClick={() => setIsMobileModalOpen(false)}
-                >
-                    <div 
-                        className="w-full max-h-[82vh] flex flex-col rounded-t-3xl border-t border-white/40 dark:border-white/10 bg-white/95 dark:bg-gray-900/95 backdrop-blur-2xl shadow-2xl p-5 pb-[calc(1.5rem+env(safe-area-inset-bottom))] touch-auto overscroll-contain animate-in slide-in-from-bottom duration-300"
-                        onClick={(e) => e.stopPropagation()}
-                    >
-                        {/* Drag indicator & Header */}
-                        <div className="flex flex-col items-center gap-3 pb-3 border-b border-gray-100 dark:border-gray-800">
-                            <div className="w-12 h-1.5 rounded-full bg-gray-300 dark:bg-gray-700" />
-                            <div className="w-full flex items-center justify-between">
-                                <div className="flex items-center gap-2">
-                                    <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                                        <span className="material-symbols-outlined text-lg">payments</span>
-                                    </div>
-                                    <h3 className="text-lg font-black text-gray-900 dark:text-white">Lista de precios</h3>
-                                </div>
-                                <button
-                                    type="button"
-                                    onClick={() => setIsMobileModalOpen(false)}
-                                    className="h-8 w-8 flex items-center justify-center rounded-full bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white cursor-pointer"
-                                >
-                                    <span className="material-symbols-outlined text-xl">close</span>
-                                </button>
-                            </div>
+            {/* --- Draggable Bottom Sheet de Lista de Precios en Celulares --- */}
+            <DraggableBottomSheet
+                isOpen={isMobileModalOpen}
+                onClose={() => setIsMobileModalOpen(false)}
+                expandable={true}
+                mobileOnly={true}
+                zIndex="z-[150]"
+                className="bg-white/95 dark:bg-gray-900/95"
+            >
+                <div className="px-5 pb-3 border-b border-gray-100 dark:border-gray-800 flex items-center justify-between flex-shrink-0">
+                    <div className="flex items-center gap-2">
+                        <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                            <span className="material-symbols-outlined text-lg">payments</span>
                         </div>
+                        <h3 className="text-lg font-black text-gray-900 dark:text-white">Lista de precios</h3>
+                    </div>
+                    <button
+                        type="button"
+                        onClick={() => setIsMobileModalOpen(false)}
+                        aria-label="Cerrar lista de precios"
+                        className="h-9 w-9 flex items-center justify-center rounded-full bg-gray-100 dark:bg-gray-800 text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white cursor-pointer"
+                    >
+                        <span className="material-symbols-outlined text-xl">close</span>
+                    </button>
+                </div>
 
-                        {/* Contenido scrolleable de tarjetas con scroll contenido */}
-                        <div className="mt-3 overflow-y-auto overscroll-contain space-y-3 pr-1">
-                            {tableData.map((item, index) => (
-                                <div key={index} className="p-3.5 rounded-2xl bg-gray-50/70 dark:bg-gray-800/60 border border-gray-100 dark:border-gray-700/50 flex flex-col gap-2.5">
-                                    <div className="flex justify-between items-start gap-2">
-                                        <div className="flex flex-col gap-0.5">
-                                            <h4 className="font-bold text-gray-900 dark:text-white text-sm">{item.service}</h4>
-                                            <div className="flex items-center gap-2">
-                                                <span className="inline-flex items-center gap-1 bg-cyan-50 text-cyan-700 dark:bg-cyan-900/30 dark:text-cyan-300 text-[11px] font-bold px-2 py-0.5 rounded-full border border-cyan-100 dark:border-cyan-800">
-                                                    <span className="material-symbols-outlined text-[10px]">water_drop</span>
-                                                    {item.waterType}
-                                                </span>
-                                            </div>
-                                        </div>
-                                        <span className="bg-primary/10 text-primary text-xs font-black px-2.5 py-0.5 rounded-lg shrink-0">
-                                            {item.size}
+                {/* Contenido scrolleable de tarjetas */}
+                <div className="p-5 pt-3 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] overflow-y-auto overscroll-contain space-y-3">
+                    {tableData.map((item, index) => (
+                        <div key={index} className="p-3.5 rounded-2xl bg-gray-50/70 dark:bg-gray-800/60 border border-gray-100 dark:border-gray-700/50 flex flex-col gap-2.5">
+                            <div className="flex justify-between items-start gap-2">
+                                <div className="flex flex-col gap-0.5">
+                                    <h4 className="font-bold text-gray-900 dark:text-white text-sm">{item.service}</h4>
+                                    <div className="flex items-center gap-2">
+                                        <span className="inline-flex items-center gap-1 bg-cyan-50 text-cyan-700 dark:bg-cyan-900/30 dark:text-cyan-300 text-[11px] font-bold px-2 py-0.5 rounded-full border border-cyan-100 dark:border-cyan-800">
+                                            <span className="material-symbols-outlined text-[10px]">water_drop</span>
+                                            {item.waterType}
                                         </span>
                                     </div>
-                                    
-                                    <div className="grid grid-cols-2 gap-2 mt-0.5">
-                                        <div className="bg-white/80 dark:bg-gray-900/50 p-2 rounded-xl text-center border border-gray-100 dark:border-gray-700/50">
-                                            <p className="text-[10px] text-gray-500 dark:text-gray-400 uppercase font-bold tracking-wider">Mostrador</p>
-                                            <p className="font-black text-gray-900 dark:text-white text-base mt-0.5">
-                                                {item.mostrador ? `$${item.mostrador.toFixed(2)}` : '--'}
-                                            </p>
-                                        </div>
-                                        <div className="bg-cyan-50/50 dark:bg-cyan-900/20 p-2 rounded-xl text-center border border-cyan-100/60 dark:border-cyan-800/40">
-                                            <p className="text-[10px] text-primary uppercase font-bold tracking-wider">A Domicilio</p>
-                                            <p className="font-black text-primary text-base mt-0.5">
-                                                {item.domicilio ? `$${item.domicilio.toFixed(2)}` : '--'}
-                                            </p>
-                                        </div>
-                                    </div>
                                 </div>
-                            ))}
+                                <span className="bg-primary/10 text-primary text-xs font-black px-2.5 py-0.5 rounded-lg shrink-0">
+                                    {item.size}
+                                </span>
+                            </div>
+                            
+                            <div className="grid grid-cols-2 gap-2 mt-0.5">
+                                <div className="bg-white/80 dark:bg-gray-900/50 p-2 rounded-xl text-center border border-gray-100 dark:border-gray-700/50">
+                                    <p className="text-[11px] text-gray-500 dark:text-gray-400 uppercase font-bold tracking-wider">Mostrador</p>
+                                    <p className="font-black text-gray-900 dark:text-white text-base mt-0.5">
+                                        {item.mostrador ? `$${item.mostrador.toFixed(2)}` : '--'}
+                                    </p>
+                                </div>
+                                <div className="bg-cyan-50/50 dark:bg-cyan-900/20 p-2 rounded-xl text-center border border-cyan-100/60 dark:border-cyan-800/40">
+                                    <p className="text-[11px] text-primary uppercase font-bold tracking-wider">A Domicilio</p>
+                                    <p className="font-black text-primary text-base mt-0.5">
+                                        {item.domicilio ? `$${item.domicilio.toFixed(2)}` : '--'}
+                                    </p>
+                                </div>
+                            </div>
                         </div>
-                    </div>
+                    ))}
                 </div>
-            )}
+            </DraggableBottomSheet>
 
             {/* --- Contenedor Marcador de Posición en el Documento (Slot) --- */}
             <div ref={slotRef} className="mt-8 w-full max-w-3xl min-h-[58px] relative">

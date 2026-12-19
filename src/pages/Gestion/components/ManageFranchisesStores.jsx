@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useGestion } from '../context/GestionContext';
 import Swal from 'sweetalert2';
+import DraggableBottomSheet from '../../../components/common/DraggableBottomSheet';
 
 // ====================================================================
 // ManageFranchisesStores Component
@@ -139,9 +140,21 @@ const FranchiseModal = ({ itemToEdit, onSave, onClose }) => {
     };
 
     return (
-        <div className="fixed inset-0 bg-black bg-opacity-50 z-50 flex justify-center items-center p-4">
-            <div className="bg-white dark:bg-gray-800 p-6 rounded-lg w-full max-w-md">
-                <h3 className="text-lg font-bold mb-4">{itemToEdit ? 'Editar' : 'Crear'} Franquicia</h3>
+        <DraggableBottomSheet
+            isOpen={true}
+            onClose={onClose}
+            expandable={false}
+            showHandleClose={true}
+            maxWidth="max-w-md"
+            sheetClassName="bg-white dark:bg-gray-800"
+        >
+            <div className="p-6 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))] overflow-y-auto overscroll-contain">
+                <div className="flex items-center justify-between mb-4">
+                    <h3 className="text-lg font-bold">{itemToEdit ? 'Editar' : 'Crear'} Franquicia</h3>
+                    <button type="button" onClick={onClose} className="hidden sm:flex p-1.5 text-gray-400 hover:text-gray-600 dark:hover:text-white rounded-xl" aria-label="Cerrar">
+                        <span className="material-symbols-outlined text-lg">close</span>
+                    </button>
+                </div>
                 <form onSubmit={handleSubmit}>
                     <div className="mb-4">
                         <label className="label-style">Nombre de la Franquicia</label>
@@ -153,7 +166,7 @@ const FranchiseModal = ({ itemToEdit, onSave, onClose }) => {
                     </div>
                 </form>
             </div>
-        </div>
+        </DraggableBottomSheet>
     );
 };
 
@@ -270,9 +283,21 @@ const StoreModal = ({ itemToEdit, franchises, onSave, onClose }) => {
     };
 
     return (
-        <div className="fixed inset-0 bg-black bg-opacity-50 z-50 flex justify-center items-center p-4">
-            <div className="bg-white dark:bg-gray-800 p-6 rounded-lg w-full max-w-lg max-h-[90vh] overflow-y-auto">
-                <h3 className="text-lg font-bold mb-4">{itemToEdit ? 'Editar' : 'Crear'} Sucursal</h3>
+        <DraggableBottomSheet
+            isOpen={true}
+            onClose={onClose}
+            expandable={true}
+            showHandleClose={true}
+            maxWidth="max-w-lg"
+            sheetClassName="bg-white dark:bg-gray-800"
+        >
+            <div className="p-5 sm:p-6 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))] overflow-y-auto overscroll-contain flex-1">
+                <div className="flex items-center justify-between mb-4">
+                    <h3 className="text-lg font-bold">{itemToEdit ? 'Editar' : 'Crear'} Sucursal</h3>
+                    <button type="button" onClick={onClose} className="hidden sm:flex p-1.5 text-gray-400 hover:text-gray-600 dark:hover:text-white rounded-xl" aria-label="Cerrar">
+                        <span className="material-symbols-outlined text-lg">close</span>
+                    </button>
+                </div>
                 <form onSubmit={handleSubmit} className="space-y-4">
                     <div>
                         <label className="label-style">Nombre de la Sucursal</label>
@@ -311,7 +336,7 @@ const StoreModal = ({ itemToEdit, franchises, onSave, onClose }) => {
                     </div>
                 </form>
             </div>
-        </div>
+        </DraggableBottomSheet>
     );
 };
 

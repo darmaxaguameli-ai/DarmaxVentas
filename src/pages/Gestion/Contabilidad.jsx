@@ -23,6 +23,7 @@ import {
     fetchContableCxP, createContableCxP,
     fetchStores
 } from '../../api/apiClient';
+import DraggableBottomSheet from '../../components/common/DraggableBottomSheet';
 import apiClient from '../../api/apiClient';
 import Swal from 'sweetalert2';
 import { toast } from 'sonner';
@@ -109,9 +110,14 @@ const Contabilidad = () => {
 
         if (formValues) {
             try {
-                await createContableEmpresa(formValues);
+                const created = await createContableEmpresa(formValues);
+                if (created?.id) {
+                    setEmpresas(prev => [created, ...prev]);
+                    setSelectedEmpresa(prev => prev || created);
+                } else {
+                    loadEmpresas();
+                }
                 toast.success('Empresa creada');
-                loadEmpresas();
             } catch (e) {
                 toast.error('Error al crear empresa');
             }
@@ -479,9 +485,13 @@ const ManageBancos = ({ selectedEmpresa }) => {
 
         if (formValues) {
             try {
-                await createContableBanco(formValues);
+                const created = await createContableBanco(formValues);
+                if (created?.id) {
+                    setBancos(prev => [created, ...prev]);
+                } else {
+                    fetchContableBancos(selectedEmpresa.id).then(setBancos);
+                }
                 toast.success('Cuenta bancaria registrada');
-                fetchContableBancos(selectedEmpresa.id).then(setBancos);
             } catch (e) { toast.error('Error al registrar banco'); }
         }
     };
@@ -570,7 +580,7 @@ const ManagePolizas = ({ selectedEmpresa }) => {
 
         try {
             toast.loading('Registrando póliza...', { id: 'poliza' });
-            await createContablePoliza({
+            const created = await createContablePoliza({
                 ...polizaData,
                 fecha: new Date(polizaData.fecha).toISOString(),
                 folio: `${polizaData.tipo.substring(0,3)}-${Date.now().toString().slice(-4)}`,
@@ -582,7 +592,11 @@ const ManagePolizas = ({ selectedEmpresa }) => {
             setShowModal(false);
             setPolizaData({ tipo: 'DIARIO', concepto: '', fecha: new Date().toISOString().split('T')[0] });
             setAsientos([{ id: 1, cuentaId: '', debe: '', haber: '' }, { id: 2, cuentaId: '', debe: '', haber: '' }]);
-            fetchContablePolizas(selectedEmpresa.id).then(setPolizas);
+            if (created?.id) {
+                setPolizas(prev => [created, ...prev]);
+            } else {
+                fetchContablePolizas(selectedEmpresa.id).then(setPolizas);
+            }
         } catch (e) {
             toast.error('Error al guardar póliza', { id: 'poliza' });
         }
@@ -643,14 +657,19 @@ const ManagePolizas = ({ selectedEmpresa }) => {
             </div>
 
             {/* Modal de Captura Manual de Póliza */}
-            {showModal && (
-                <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-300">
-                    <div className="bg-white dark:bg-gray-800 p-8 rounded-[3rem] shadow-2xl w-full max-w-4xl max-h-[90vh] overflow-y-auto animate-in zoom-in duration-300">
+            <DraggableBottomSheet
+                isOpen={showModal}
+                onClose={() => setShowModal(false)}
+                expandable={true}
+                maxWidth="max-w-4xl"
+                sheetClassName="bg-white dark:bg-gray-800 sm:rounded-[2.5rem]"
+            >
+                <div className="p-5 sm:p-8 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))] overflow-y-auto overscroll-contain flex-1 custom-scrollbar">
                         <div className="flex justify-between items-start mb-6">
-                            <h2 className="text-2xl font-black text-gray-800 dark:text-white uppercase tracking-tight flex items-center gap-3">
+                            <h2 className="text-xl sm:text-2xl font-black text-gray-800 dark:text-white uppercase tracking-tight flex items-center gap-3">
                                 <FaFileInvoiceDollar className="text-amber-500" /> Captura de Póliza
                             </h2>
-                            <button onClick={() => setShowModal(false)} className="text-gray-400 hover:text-red-500 transition-colors"><FaTimes size={24}/></button>
+                            <button type="button" onClick={() => setShowModal(false)} className="p-1 text-gray-400 hover:text-red-500 transition-colors"><FaTimes size={22}/></button>
                         </div>
                         
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
@@ -765,9 +784,8 @@ const ManagePolizas = ({ selectedEmpresa }) => {
                                 <FaCheckCircle /> Guardar Póliza Cuadrada
                             </button>
                         </div>
-                    </div>
                 </div>
-            )}
+            </DraggableBottomSheet>
         </div>
     );
 };
@@ -876,9 +894,13 @@ const ManageCuentas = ({ selectedEmpresa }) => {
 
         if (formValues) {
             try {
-                await createContableCuenta(formValues);
+                const created = await createContableCuenta(formValues);
+                if (created?.id) {
+                    setCuentas(prev => [...prev, created]);
+                } else {
+                    loadCuentas();
+                }
                 toast.success('Cuenta añadida');
-                loadCuentas();
             } catch (e) { toast.error('Error al crear cuenta'); }
         }
     };
@@ -966,9 +988,9 @@ const ManageCuentas = ({ selectedEmpresa }) => {
 
         if (formValues) {
             try {
-                await updateContableCuenta(cuenta.id, formValues);
+                const updated = await updateContableCuenta(cuenta.id, formValues);
+                setCuentas(prev => prev.map(c => c.id === cuenta.id ? { ...c, ...(updated || formValues) } : c));
                 toast.success('Cuenta actualizada');
-                loadCuentas();
             } catch (e) { toast.error('Error al actualizar cuenta'); }
         }
     };
@@ -985,8 +1007,8 @@ const ManageCuentas = ({ selectedEmpresa }) => {
         if (result.isConfirmed) {
             try {
                 await deleteContableCuenta(id);
+                setCuentas(prev => prev.filter(c => c.id !== id));
                 toast.success('Cuenta eliminada');
-                loadCuentas();
             } catch (e) { toast.error('Error al eliminar: ' + e.message); }
         }
     };
@@ -1308,9 +1330,13 @@ const ManageTerceros = ({ selectedEmpresa }) => {
 
         if (formValues) {
             try {
-                await createContableTercero(formValues);
+                const created = await createContableTercero(formValues);
+                if (created?.id) {
+                    setTerceros(prev => [created, ...prev]);
+                } else {
+                    loadTerceros();
+                }
                 toast.success('Tercero registrado exitosamente');
-                loadTerceros();
             } catch (e) {
                 toast.error('Error al registrar tercero');
             }
@@ -1480,9 +1506,13 @@ const ManageCentros = ({ selectedEmpresa }) => {
 
         if (formValues) {
             try {
-                await createContableCentroCosto(formValues);
+                const created = await createContableCentroCosto(formValues);
+                if (created?.id) {
+                    setCentros(prev => [created, ...prev]);
+                } else {
+                    fetchContableCentrosCosto(selectedEmpresa.id).then(setCentros);
+                }
                 toast.success('Unidad registrada');
-                fetchContableCentrosCosto(selectedEmpresa.id).then(setCentros);
             } catch (e) { toast.error('Error al registrar'); }
         }
     };
@@ -1582,9 +1612,13 @@ const ManageContratos = ({ selectedEmpresa, centros }) => {
 
         if (formValues) {
             try {
-                await createContableContrato(formValues);
+                const created = await createContableContrato(formValues);
+                if (created?.id) {
+                    setContratos(prev => [created, ...prev]);
+                } else {
+                    fetchContableContratos(selectedEmpresa.id).then(setContratos);
+                }
                 toast.success('Contrato de renta registrado');
-                fetchContableContratos(selectedEmpresa.id).then(setContratos);
             } catch (e) { toast.error('Error al registrar'); }
         }
     };
@@ -1817,9 +1851,13 @@ const ManageEjercicios = ({ selectedEmpresa }) => {
 
         if (anio) {
             try {
-                await createContableEjercicio({ empresaId: selectedEmpresa.id, anio: parseInt(anio) });
+                const created = await createContableEjercicio({ empresaId: selectedEmpresa.id, anio: parseInt(anio) });
+                if (created?.id) {
+                    setEjercicios(prev => [created, ...prev]);
+                } else {
+                    loadEjercicios();
+                }
                 toast.success('Ejercicio fiscal aperturado con éxito');
-                loadEjercicios();
             } catch (e) {
                 toast.error(e.response?.data?.error || 'Error al aperturar ejercicio fiscal');
             }
@@ -1841,9 +1879,18 @@ const ManageEjercicios = ({ selectedEmpresa }) => {
 
         if (result.isConfirmed) {
             try {
-                await toggleContablePeriodo(periodo.id);
+                const updated = await toggleContablePeriodo(periodo.id);
+                setEjercicios(prev =>
+                    prev.map(ej => ({
+                        ...ej,
+                        periodos: (ej.periodos || []).map(p =>
+                            p.id === periodo.id
+                                ? { ...p, ...(updated || {}), cerrado: updated?.cerrado ?? !p.cerrado }
+                                : p
+                        )
+                    }))
+                );
                 toast.success(`Periodo actualizado correctamente`);
-                loadEjercicios();
             } catch (e) {
                 toast.error('Error al actualizar periodo contable');
             }
@@ -2006,9 +2053,13 @@ const ManageCxC = ({ selectedEmpresa }) => {
 
         if (formValues) {
             try {
-                await createContableCxC(formValues);
+                const created = await createContableCxC(formValues);
+                if (created?.id) {
+                    setCxcList(prev => [created, ...prev]);
+                } else {
+                    loadData();
+                }
                 toast.success('Cargo de CxC registrado con éxito');
-                loadData();
             } catch (e) {
                 toast.error('Error al registrar cargo de CxC');
             }
@@ -2180,9 +2231,13 @@ const ManageCxP = ({ selectedEmpresa }) => {
 
         if (formValues) {
             try {
-                await createContableCxP(formValues);
+                const created = await createContableCxP(formValues);
+                if (created?.id) {
+                    setCxpList(prev => [created, ...prev]);
+                } else {
+                    loadData();
+                }
                 toast.success('Pasivo de CxP registrado con éxito');
-                loadData();
             } catch (e) {
                 toast.error('Error al registrar pasivo de CxP');
             }

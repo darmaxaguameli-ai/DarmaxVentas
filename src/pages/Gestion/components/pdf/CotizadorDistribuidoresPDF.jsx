@@ -145,9 +145,19 @@ const styles = StyleSheet.create({
   }
 });
 
-export default function CotizadorDistribuidoresPDF({ data }) {
-  const { folio, fecha, billingInfo, items, mode, providerLabel, notes } = data;
-  const total = items.reduce((acc, it) => acc + (it.precio || 0) * it.qty, 0);
+export default function CotizadorDistribuidoresPDF({ data = {} }) {
+  const {
+    folio = null,
+    fecha = "",
+    billingInfo = {},
+    items = [],
+    mode = "pedido",
+    providerLabel = "",
+    notes = "",
+  } = data || {};
+  const safeItems = Array.isArray(items) ? items : [];
+  const safeBilling = billingInfo || {};
+  const total = safeItems.reduce((acc, it) => acc + (Number(it.precio) || 0) * (Number(it.qty) || 0), 0);
 
   return (
     <Document>
@@ -185,19 +195,19 @@ export default function CotizadorDistribuidoresPDF({ data }) {
           <View style={styles.grid2}>
             <View style={styles.gridItemFull}>
               <Text style={styles.label}>Empresa: </Text>
-              <Text style={styles.value}>{billingInfo.nombre || ""}</Text>
+              <Text style={styles.value}>{safeBilling.nombre || ""}</Text>
             </View>
             <View style={styles.gridItemFull}>
               <Text style={styles.label}>RFC: </Text>
-              <Text style={styles.value}>{billingInfo.rfc || ""}</Text>
+              <Text style={styles.value}>{safeBilling.rfc || ""}</Text>
             </View>
             <View style={styles.gridItemFull}>
               <Text style={styles.label}>C.P.: </Text>
-              <Text style={styles.value}>{billingInfo.cp || ""}</Text>
+              <Text style={styles.value}>{safeBilling.cp || ""}</Text>
             </View>
             <View style={styles.gridItemFull}>
               <Text style={styles.label}>Régimen Fiscal: </Text>
-              <Text style={styles.value}>{billingInfo.regimenFiscal || ""}</Text>
+              <Text style={styles.value}>{safeBilling.regimenFiscal || ""}</Text>
             </View>
           </View>
         </View>
@@ -214,15 +224,15 @@ export default function CotizadorDistribuidoresPDF({ data }) {
             {mode === "cotizacion" && <Text style={[styles.th, styles.cellImporte]}>Importe</Text>}
           </View>
 
-          {items.map((it) => {
-            const importe = (it.precio || 0) * it.qty;
+          {safeItems.map((it, idx) => {
+            const importe = (Number(it.precio) || 0) * (Number(it.qty) || 0);
             return (
-              <View key={it.productId} style={{ flexDirection: "row", alignItems: 'center', borderBottomWidth: 0.5, borderBottomColor: "#F3F4F6", paddingVertical: 4 }}>
+              <View key={`${it.productId || 'item'}-${idx}`} style={{ flexDirection: "row", alignItems: 'center', borderBottomWidth: 0.5, borderBottomColor: "#F3F4F6", paddingVertical: 4 }}>
                 <Text style={[styles.td, styles.cellCantidad]}>{it.qty}</Text>
-                <Text style={[styles.td, styles.cellClave]}>{it.clave}</Text>
+                <Text style={[styles.td, styles.cellClave]}>{it.clave || "-"}</Text>
                 <View style={[styles.td, styles.cellDescripcion]}>
-                  <Text>{it.proveedorNombre}</Text>
-                  <Text style={{ fontSize: 8, color: '#6B7280' }}>Ref interna: {it.internoNombre}</Text>
+                  <Text>{it.proveedorNombre || "-"}</Text>
+                  <Text style={{ fontSize: 8, color: '#6B7280' }}>Ref interna: {it.internoNombre || "-"}</Text>
                 </View>
                 {mode === "cotizacion" && <Text style={[styles.td, styles.cellPrecio]}>{money(it.precio)}</Text>}
                 {mode === "cotizacion" && <Text style={[styles.td, styles.cellImporte]}>{money(importe)}</Text>}

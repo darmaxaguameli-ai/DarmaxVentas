@@ -11,6 +11,7 @@ import { toast } from 'sonner';
 import Swal from 'sweetalert2';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
+import DraggableBottomSheet from '../../components/common/DraggableBottomSheet';
 
 const Fiscal = () => {
     const [view, setView] = useState('cfdi');
@@ -119,8 +120,12 @@ const Fiscal = () => {
         if (formValues) {
             toast.promise(createFiscalFacturaPedido(formValues), {
                 loading: 'Procesando con el SAT...',
-                success: () => {
-                    loadFacturas();
+                success: (created) => {
+                    if (created?.id) {
+                        setFacturas(prev => [created, ...prev]);
+                    } else {
+                        loadFacturas();
+                    }
                     setShowInvoiceModal(false);
                     return 'CFDI 4.0 Generado';
                 },
@@ -146,9 +151,9 @@ const Fiscal = () => {
 
         if (motive) {
             try {
-                await cancelFiscalFactura(factura.id, motive);
+                const updated = await cancelFiscalFactura(factura.id, motive);
+                setFacturas(prev => prev.map(f => f.id === factura.id ? { ...f, ...(updated || {}), status: updated?.status || 'CANCELADA' } : f));
                 toast.success('Solicitud de cancelación enviada');
-                loadFacturas();
             } catch (e) { toast.error('Error al cancelar'); }
         }
     };
@@ -277,45 +282,49 @@ const Fiscal = () => {
             </div>
 
             {/* Modal de Nueva Factura */}
-            {showInvoiceModal && (
-                <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-300">
-                    <div className="bg-white dark:bg-gray-800 p-8 rounded-[3rem] shadow-2xl w-full max-w-3xl max-h-[85vh] overflow-y-auto animate-in zoom-in duration-300">
-                        <div className="flex justify-between items-start mb-8">
-                            <div>
-                                <h2 className="text-2xl font-black text-gray-800 dark:text-white uppercase tracking-tight flex items-center gap-3">
-                                    <FaFileInvoice className="text-indigo-600" /> Facturar Pedido
-                                </h2>
-                                <p className="text-[10px] text-gray-400 font-bold uppercase mt-2 tracking-widest italic">Selecciona un pedido completado para generar el CFDI 4.0</p>
-                            </div>
-                            <button onClick={() => setShowInvoiceModal(false)} className="text-gray-400 hover:text-red-500"><FaTimesCircle size={24}/></button>
+            <DraggableBottomSheet
+                isOpen={showInvoiceModal}
+                onClose={() => setShowInvoiceModal(false)}
+                expandable={true}
+                maxWidth="max-w-3xl"
+                sheetClassName="bg-white dark:bg-gray-800 sm:rounded-[2.5rem]"
+            >
+                <div className="p-6 sm:p-8 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))] overflow-y-auto overscroll-contain flex-1 custom-scrollbar">
+                    <div className="flex justify-between items-start mb-6 sm:mb-8">
+                        <div>
+                            <h2 className="text-xl sm:text-2xl font-black text-gray-800 dark:text-white uppercase tracking-tight flex items-center gap-3">
+                                <FaFileInvoice className="text-indigo-600" /> Facturar Pedido
+                            </h2>
+                            <p className="text-[10px] text-gray-400 font-bold uppercase mt-2 tracking-widest italic">Selecciona un pedido completado para generar el CFDI 4.0</p>
                         </div>
+                        <button type="button" onClick={() => setShowInvoiceModal(false)} className="p-1 text-gray-400 hover:text-red-500"><FaTimesCircle size={24}/></button>
+                    </div>
 
-                        <div className="space-y-4">
-                            {pedidos.map(p => (
-                                <div key={p.id} className="p-5 bg-gray-50 dark:bg-gray-900/40 border border-gray-100 dark:border-gray-700 rounded-[2rem] flex justify-between items-center group hover:border-indigo-500 transition-all">
-                                    <div>
-                                        <p className="text-[10px] font-black text-indigo-600 uppercase tracking-widest">#{p.customId}</p>
-                                        <h3 className="font-black text-sm text-gray-800 dark:text-white uppercase">{p.cliente.name}</h3>
-                                        <p className="text-[10px] text-gray-400 font-bold uppercase">{format(new Date(p.createdAt), 'dd MMM yyyy')}</p>
-                                    </div>
-                                    <div className="flex items-center gap-6">
-                                        <p className="text-lg font-black text-gray-700 dark:text-white">${p.total.toLocaleString()}</p>
-                                        <button 
-                                            onClick={() => handleCreateInvoice(p)}
-                                            className="px-6 py-3 bg-white dark:bg-gray-800 text-indigo-600 font-black rounded-xl border border-indigo-100 uppercase tracking-widest text-[9px] hover:bg-indigo-600 hover:text-white transition-all shadow-sm shadow-indigo-100/50"
-                                        >
-                                            Generar CFDI
-                                        </button>
-                                    </div>
+                    <div className="space-y-4">
+                        {pedidos.map(p => (
+                            <div key={p.id} className="p-4 sm:p-5 bg-gray-50 dark:bg-gray-900/40 border border-gray-100 dark:border-gray-700 rounded-[2rem] flex flex-col sm:flex-row sm:justify-between sm:items-center gap-3 group hover:border-indigo-500 transition-all">
+                                <div>
+                                    <p className="text-[10px] font-black text-indigo-600 uppercase tracking-widest">#{p.customId}</p>
+                                    <h3 className="font-black text-sm text-gray-800 dark:text-white uppercase">{p.cliente.name}</h3>
+                                    <p className="text-[10px] text-gray-400 font-bold uppercase">{format(new Date(p.createdAt), 'dd MMM yyyy')}</p>
                                 </div>
-                            ))}
-                            {pedidos.length === 0 && (
-                                <p className="text-center py-10 text-[10px] font-black text-gray-400 uppercase italic">No hay pedidos pendientes de facturar</p>
-                            )}
-                        </div>
+                                <div className="flex items-center justify-between sm:justify-end gap-4 sm:gap-6">
+                                    <p className="text-lg font-black text-gray-700 dark:text-white">${p.total.toLocaleString()}</p>
+                                    <button 
+                                        onClick={() => handleCreateInvoice(p)}
+                                        className="px-5 py-3 bg-white dark:bg-gray-800 text-indigo-600 font-black rounded-xl border border-indigo-100 uppercase tracking-widest text-[9px] hover:bg-indigo-600 hover:text-white transition-all shadow-sm shadow-indigo-100/50"
+                                    >
+                                        Generar CFDI
+                                    </button>
+                                </div>
+                            </div>
+                        ))}
+                        {pedidos.length === 0 && (
+                            <p className="text-center py-10 text-[10px] font-black text-gray-400 uppercase italic">No hay pedidos pendientes de facturar</p>
+                        )}
                     </div>
                 </div>
-            )}
+            </DraggableBottomSheet>
         </div>
     );
 };

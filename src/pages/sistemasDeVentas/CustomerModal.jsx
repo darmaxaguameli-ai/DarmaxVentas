@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useMemo } from 'react';
 import { fetchUsers, fetchClients, checkUser, checkClient, fetchPostalCodeData } from '../../api/apiClient';
 import Swal from 'sweetalert2';
 import { MdSearch, MdPersonAdd, MdPhone, MdBadge, MdLocationOn, MdClose } from 'react-icons/md';
+import DraggableBottomSheet from '../../components/common/DraggableBottomSheet';
 
 const CustomerModal = ({ isOpen, onClose, onCustomerAdd }) => {
   const [searchTerm, setSearchTerm] = useState('');
@@ -170,11 +171,15 @@ const CustomerModal = ({ isOpen, onClose, onCustomerAdd }) => {
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex justify-center items-center p-4 animate-in fade-in duration-200">
-      <div className="bg-white dark:bg-gray-800 rounded-[2rem] shadow-2xl w-full max-w-lg overflow-hidden flex flex-col max-h-[90vh]">
-        
+    <DraggableBottomSheet
+      isOpen={isOpen}
+      onClose={onClose}
+      expandable={true}
+      maxWidth="max-w-lg"
+      sheetClassName="bg-white dark:bg-gray-800 sm:rounded-[2rem]"
+    >
         {/* Header */}
-        <div className="p-6 border-b border-gray-100 dark:border-gray-700 flex items-center justify-between">
+        <div className="p-5 sm:p-6 border-b border-gray-100 dark:border-gray-700 flex items-center justify-between shrink-0">
             <div>
                 <h3 className="text-xl font-black text-gray-800 dark:text-white uppercase tracking-tight">
                     {showNewClientForm ? 'Nuevo Cliente Rápido' : 'Identificar Cliente'}
@@ -410,8 +415,7 @@ const CustomerModal = ({ isOpen, onClose, onCustomerAdd }) => {
                 </div>
             )}
         </div>
-      </div>
-    </div>
+    </DraggableBottomSheet>
   );
 };
 

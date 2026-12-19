@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import DraggableBottomSheet from '../../components/common/DraggableBottomSheet';
 
 const PasswordModal = ({ isOpen, onClose, onConfirm }) => {
   const [password, setPassword] = useState('');
@@ -31,14 +32,15 @@ const PasswordModal = ({ isOpen, onClose, onConfirm }) => {
   if (!isOpen) return null;
 
   return (
-    <div 
-        className="fixed inset-0 bg-black bg-opacity-60 z-50 flex justify-center items-center p-4"
-        onClick={onClose}
+    <DraggableBottomSheet
+      isOpen={isOpen}
+      onClose={onClose}
+      expandable={false}
+      showHandleClose={true}
+      maxWidth="max-w-sm"
+      sheetClassName="bg-white dark:bg-gray-800"
     >
-      <div 
-        className="bg-white dark:bg-gray-800 rounded-2xl shadow-xl w-full max-w-sm text-center transform transition-all animate-fade-in-up p-8"
-        onClick={(e) => e.stopPropagation()}
-      >
+      <div className="text-center p-6 sm:p-8 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))] overflow-y-auto overscroll-contain">
         <h2 className="text-2xl font-bold mb-4">Se requiere autorización</h2>
         <p className="mb-6 text-gray-500 dark:text-gray-400">Ingresa la contraseña de administrador para continuar.</p>
         
@@ -60,7 +62,7 @@ const PasswordModal = ({ isOpen, onClose, onConfirm }) => {
             <button onClick={handleConfirm} className="px-6 py-3 font-semibold text-white bg-primary rounded-lg hover:bg-primary-dark transition-colors">Confirmar</button>
         </div>
       </div>
-    </div>
+    </DraggableBottomSheet>
   );
 };
 

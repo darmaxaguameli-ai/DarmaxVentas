@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { createPortal } from 'react-dom';
 import { useAuth } from '../../context/AuthContext';
+import DraggableBottomSheet from '../../components/common/DraggableBottomSheet';
 import apiClient, { 
     fetchBlogPosts, 
     createBlogPost, 
@@ -352,24 +352,34 @@ const Blog = () => {
         };
         
         try {
+            let savedPost = null;
             if (activeTab === 'WEB') {
                 if (editingPost) {
-                    await updateExternalBlogPost(editingPost.id, payload);
+                    savedPost = await updateExternalBlogPost(editingPost.id, payload);
                     toast.success('Artículo web actualizado');
                 } else {
-                    await createExternalBlogPost(payload);
+                    savedPost = await createExternalBlogPost(payload);
                     toast.success('Artículo publicado en la web');
                 }
             } else {
                 if (editingPost) {
-                    await updateBlogPost(editingPost.id, payload);
+                    savedPost = await updateBlogPost(editingPost.id, payload);
                     toast.success('Guía técnica actualizada');
                 } else {
-                    await createBlogPost(payload);
+                    savedPost = await createBlogPost(payload);
                     toast.success('Guía técnica guardada localmente');
                 }
             }
-            setView('list'); loadPosts(); resetForm();
+            if (savedPost?.id) {
+                if (editingPost) {
+                    setPosts(prev => prev.map(p => p.id === editingPost.id ? { ...p, ...savedPost } : p));
+                } else {
+                    setPosts(prev => [savedPost, ...prev]);
+                }
+            } else {
+                loadPosts();
+            }
+            setView('list'); resetForm();
         } catch (error) { 
             console.error("Error saving post:", error);
             Swal.fire('Error', 'No se pudo guardar.', 'error'); 
@@ -455,8 +465,8 @@ const Blog = () => {
                 } else {
                     await deleteBlogPost(post.id);
                 }
+                setPosts(prev => prev.filter(p => p.id !== post.id));
                 toast.success("Eliminado correctamente");
-                loadPosts();
             } catch (error) {
                 Swal.fire('Error', 'No se pudo eliminar.', 'error');
             }
@@ -464,28 +474,35 @@ const Blog = () => {
     };
 
     if (view === 'editor') {
-        return createPortal(
-            <div className="fixed inset-0 z-[9999] bg-white dark:bg-gray-900 flex flex-col animate-in fade-in duration-300">
+        return (
+            <DraggableBottomSheet
+                isOpen={true}
+                onClose={() => setView('list')}
+                expandable={true}
+                initialExpanded={true}
+                maxWidth="max-w-7xl"
+                sheetClassName="bg-white dark:bg-gray-900 sm:h-[92vh]"
+            >
                 {/* Header Superior persistente */}
-                <div className="p-4 border-b dark:border-gray-800 flex justify-between items-center bg-white dark:bg-gray-900 shrink-0">
-                    <div className="flex items-center gap-4">
-                        <button onClick={() => setView('list')} className="p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-xl transition-all text-gray-500">
+                <div className="p-3.5 sm:p-4 border-b dark:border-gray-800 flex justify-between items-center bg-white dark:bg-gray-900 shrink-0 gap-2">
+                    <div className="flex items-center gap-3 min-w-0">
+                        <button onClick={() => setView('list')} className="p-2 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-xl transition-all text-gray-500 shrink-0">
                             <FaArrowLeft />
                         </button>
-                        <div>
-                            <h2 className="text-sm font-black uppercase tracking-tight flex items-center gap-2 leading-none">
+                        <div className="min-w-0">
+                            <h2 className="text-sm font-black uppercase tracking-tight flex items-center gap-2 leading-none truncate">
                                 {editingPost ? 'Editando Artículo' : 'Nuevo Contenido'}
                             </h2>
-                            <p className="text-[10px] text-gray-400 font-bold uppercase mt-1 tracking-widest italic">{activeTab === 'WEB' ? 'Publicación Web' : 'Guía Técnica Interna'}</p>
+                            <p className="text-[10px] text-gray-400 font-bold uppercase mt-1 tracking-widest italic truncate">{activeTab === 'WEB' ? 'Publicación Web' : 'Guía Técnica Interna'}</p>
                         </div>
                     </div>
-                    <div className="flex gap-3">
+                    <div className="flex gap-2 sm:gap-3 shrink-0">
                         <button onClick={() => setView('list')} className="hidden sm:block px-6 py-2.5 bg-gray-100 dark:bg-gray-800 text-gray-500 font-black rounded-xl uppercase text-[10px] tracking-widest hover:bg-gray-200">Descartar</button>
-                        <button onClick={handleSave} className="btn-primary px-8 py-2.5 rounded-xl shadow-xl shadow-primary/20 flex items-center gap-2 text-[10px] font-black uppercase tracking-widest"><FaSave /> Guardar Cambios</button>
+                        <button onClick={handleSave} className="btn-primary px-4 sm:px-8 py-2.5 rounded-xl shadow-xl shadow-primary/20 flex items-center gap-2 text-[10px] font-black uppercase tracking-widest"><FaSave /> Guardar</button>
                     </div>
                 </div>
 
-                <div className="flex-1 overflow-y-auto bg-gray-50/50 dark:bg-black/20 custom-scrollbar">
+                <div className="flex-1 overflow-y-auto overscroll-contain bg-gray-50/50 dark:bg-black/20 custom-scrollbar pb-[env(safe-area-inset-bottom,0px)]">
                     <div className="max-w-7xl mx-auto p-4 sm:p-8">
                         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
                             {/* SIDEBAR: FICHA TÉCNICA */}
@@ -710,8 +727,7 @@ const Blog = () => {
                         </div>
                     </div>
                 </div>
-            </div>,
-            document.body
+            </DraggableBottomSheet>
         );
     }
 

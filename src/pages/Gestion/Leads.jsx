@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { createPortal } from 'react-dom';
 import { useAuth } from '../../context/AuthContext';
+import DraggableBottomSheet from '../../components/common/DraggableBottomSheet';
 import { 
     FaUserPlus, FaPhone, FaBox, FaChartLine, FaFilter, FaPlus, FaSave, 
     FaTrash, FaTools, FaUserClock, FaCheckCircle, FaExchangeAlt, FaCalendarAlt,
@@ -87,16 +87,23 @@ const Leads = ({ defaultTab }) => {
             };
 
             if (editingLead) {
-                await apiClient.put(`/leads/${editingLead.id}`, payload);
+                const res = await apiClient.put(`/leads/${editingLead.id}`, payload);
+                const updated = res?.data;
+                setLeads(prev => prev.map(l => l.id === editingLead.id ? { ...l, ...(updated || payload) } : l));
                 toast.success('Ficha actualizada');
             } else {
-                await apiClient.post('/leads', payload);
+                const res = await apiClient.post('/leads', payload);
+                const created = res?.data;
+                if (created?.id) {
+                    setLeads(prev => [created, ...prev]);
+                } else {
+                    fetchLeads();
+                }
                 toast.success('Registro completado');
             }
             setShowModal(false);
             setEditingLead(null);
             resetForm();
-            fetchLeads();
         } catch (error) {
             Swal.fire('Error', error.response?.data?.error || 'No se pudo guardar', 'error');
         }
@@ -116,9 +123,9 @@ const Leads = ({ defaultTab }) => {
 
         if (result.isConfirmed) {
             try {
-                await apiClient.put(`/leads/${lead.id}`, { tipo: 'CLIENTE_VENTA', status: 'CERRADO' });
+                const res = await apiClient.put(`/leads/${lead.id}`, { tipo: 'CLIENTE_VENTA', status: 'CERRADO' });
+                setLeads(prev => prev.map(l => l.id === lead.id ? { ...l, ...(res?.data || {}), tipo: 'CLIENTE_VENTA', status: 'CERRADO' } : l));
                 Swal.fire('¡Felicidades!', 'Venta registrada con éxito.', 'success');
-                fetchLeads();
                 setActiveTab('CLIENTE_VENTA');
             } catch (error) {
                 Swal.fire('Error', 'No se pudo procesar la conversión.', 'error');
@@ -140,8 +147,8 @@ const Leads = ({ defaultTab }) => {
         if (result.isConfirmed) {
             try {
                 await apiClient.delete(`/leads/${id}`);
+                setLeads(prev => prev.filter(l => l.id !== id));
                 toast.success('Registro eliminado');
-                fetchLeads();
             } catch (error) {
                 Swal.fire('Error', 'No se pudo eliminar.', 'error');
             }
@@ -373,66 +380,71 @@ const Leads = ({ defaultTab }) => {
             )}
 
             {/* ====================================================================
-                MODAL TOOLS (PORTAL)
+                MODAL TOOLS (BOTTOM SHEET)
             ==================================================================== */}
-            {showToolsModal && createPortal(
-                <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-                    <div className="relative bg-white dark:bg-gray-800 w-full max-w-2xl mx-auto rounded-[2.5rem] shadow-2xl overflow-hidden flex flex-col max-h-[90vh] animate-in zoom-in duration-300">
-                        <div className="p-8 border-b dark:border-gray-700 flex justify-between items-center shrink-0">
-                            <div>
-                                <h2 className="text-2xl font-bold text-dark dark:text-white uppercase tracking-tight flex items-center gap-3 leading-none">
-                                    <FaTools className="text-amber-500" /> Herramientas
-                                </h2>
-                                {editingLead && <p className="text-[10px] text-gray-400 font-bold uppercase mt-2 tracking-widest italic">Enviar a: {editingLead.nombre}</p>}
-                            </div>
-                            <button onClick={() => { setShowToolsModal(false); setEditingLead(null); }} className="p-2 text-gray-400 hover:text-gray-600 dark:hover:text-white transition-colors"><FaTimes size={24} /></button>
-                        </div>
-                        <div className="p-8 overflow-y-auto custom-scrollbar flex-1">
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                                {packages.map((pkg) => (
-                                    <div key={pkg.id} className="group flex items-center justify-between p-4 bg-gray-50 dark:bg-gray-900/40 rounded-2xl border border-gray-100 dark:border-gray-700 hover:border-amber-500 transition-all shadow-sm">
-                                        <div className="flex items-center gap-4 min-w-0">
-                                            <div className={`w-10 h-10 rounded-xl bg-white dark:bg-gray-800 flex items-center justify-center shrink-0 shadow-sm ${pkg.color}`}>
-                                                <span className="material-symbols-outlined">{pkg.icon}</span>
-                                            </div>
-                                            <div className="min-w-0">
-                                                <p className="font-black text-gray-800 dark:text-white text-xs truncate leading-tight">{pkg.name}</p>
-                                                <p className="text-[8px] text-gray-400 font-black uppercase mt-1 leading-none tracking-widest">Catálogo PDF</p>
-                                            </div>
-                                        </div>
-                                        <div className="flex gap-2 shrink-0">
-                                            <a href={pkg.file} target="_blank" rel="noopener noreferrer" className="p-2.5 text-gray-400 hover:text-red-500 transition-colors"><FaFilePdf size={16} /></a>
-                                            {editingLead && <button onClick={() => handleSendWhatsApp(editingLead, pkg)} className="p-2.5 bg-green-500 text-white rounded-xl shadow-md hover:scale-105 active:scale-95 transition-all"><FaWhatsapp size={16} /></button>}
-                                        </div>
-                                    </div>
-                                ))}
-                            </div>
-                        </div>
-                        <div className="p-6 bg-gray-50 dark:bg-gray-900/40 border-t dark:border-gray-700 text-center shrink-0">
-                            <button onClick={() => { setShowToolsModal(false); setEditingLead(null); }} className="w-full py-4 bg-gray-800 text-white font-black rounded-2xl uppercase tracking-widest text-[10px] shadow-lg">Cerrar Herramientas</button>
-                        </div>
+            <DraggableBottomSheet
+                isOpen={showToolsModal}
+                onClose={() => { setShowToolsModal(false); setEditingLead(null); }}
+                expandable={true}
+                maxWidth="max-w-2xl"
+                sheetClassName="bg-white dark:bg-gray-800 sm:rounded-[2.5rem]"
+            >
+                <div className="p-5 sm:p-8 border-b dark:border-gray-700 flex justify-between items-center shrink-0">
+                    <div>
+                        <h2 className="text-xl sm:text-2xl font-bold text-dark dark:text-white uppercase tracking-tight flex items-center gap-3 leading-none">
+                            <FaTools className="text-amber-500" /> Herramientas
+                        </h2>
+                        {editingLead && <p className="text-[10px] text-gray-400 font-bold uppercase mt-2 tracking-widest italic">Enviar a: {editingLead.nombre}</p>}
                     </div>
-                </div>,
-                document.body
-            )}
+                    <button onClick={() => { setShowToolsModal(false); setEditingLead(null); }} className="p-2 text-gray-400 hover:text-gray-600 dark:hover:text-white transition-colors"><FaTimes size={22} /></button>
+                </div>
+                <div className="p-5 sm:p-8 overflow-y-auto overscroll-contain custom-scrollbar flex-1">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        {packages.map((pkg) => (
+                            <div key={pkg.id} className="group flex items-center justify-between p-4 bg-gray-50 dark:bg-gray-900/40 rounded-2xl border border-gray-100 dark:border-gray-700 hover:border-amber-500 transition-all shadow-sm">
+                                <div className="flex items-center gap-4 min-w-0">
+                                    <div className={`w-10 h-10 rounded-xl bg-white dark:bg-gray-800 flex items-center justify-center shrink-0 shadow-sm ${pkg.color}`}>
+                                        <span className="material-symbols-outlined">{pkg.icon}</span>
+                                    </div>
+                                    <div className="min-w-0">
+                                        <p className="font-black text-gray-800 dark:text-white text-xs truncate leading-tight">{pkg.name}</p>
+                                        <p className="text-[8px] text-gray-400 font-black uppercase mt-1 leading-none tracking-widest">Catálogo PDF</p>
+                                    </div>
+                                </div>
+                                <div className="flex gap-2 shrink-0">
+                                    <a href={pkg.file} target="_blank" rel="noopener noreferrer" className="p-2.5 text-gray-400 hover:text-red-500 transition-colors"><FaFilePdf size={16} /></a>
+                                    {editingLead && <button onClick={() => handleSendWhatsApp(editingLead, pkg)} className="p-2.5 bg-green-500 text-white rounded-xl shadow-md hover:scale-105 active:scale-95 transition-all"><FaWhatsapp size={16} /></button>}
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+                <div className="p-5 sm:p-6 pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] bg-gray-50 dark:bg-gray-900/40 border-t dark:border-gray-700 text-center shrink-0">
+                    <button onClick={() => { setShowToolsModal(false); setEditingLead(null); }} className="w-full py-4 bg-gray-800 text-white font-black rounded-2xl uppercase tracking-widest text-[10px] shadow-lg">Cerrar Herramientas</button>
+                </div>
+            </DraggableBottomSheet>
 
             {/* ====================================================================
-                MODAL CRM FORM (EXPEDIENTE) (PORTAL)
+                MODAL CRM FORM (EXPEDIENTE) (BOTTOM SHEET)
             ==================================================================== */}
-            {showModal && createPortal(
-                <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-                    <div className="relative bg-white dark:bg-gray-800 w-full max-w-2xl mx-auto rounded-[2.5rem] shadow-2xl overflow-hidden flex flex-col h-[90vh] animate-in zoom-in duration-300">
-                        <div className="p-8 border-b dark:border-gray-700 flex justify-between items-center shrink-0">
-                            <div>
-                                <h2 className="text-2xl font-bold text-dark dark:text-white uppercase tracking-tight flex items-center gap-3 leading-none">
-                                    <FaUser className="text-primary" /> {editingLead ? 'Expediente Cliente' : 'Nuevo Registro CRM'}
-                                </h2>
-                                <p className="text-[10px] text-gray-400 font-bold uppercase mt-2 tracking-widest italic">Ficha Detallada de Seguimiento</p>
-                            </div>
-                            <button onClick={() => setShowModal(false)} className="p-2 text-gray-400 hover:text-gray-600 dark:hover:text-white transition-colors"><FaTimes size={24} /></button>
-                        </div>
-                        
-                        <form onSubmit={handleSave} className="p-8 space-y-8 overflow-y-auto custom-scrollbar flex-1">
+            <DraggableBottomSheet
+                isOpen={showModal}
+                onClose={() => setShowModal(false)}
+                expandable={true}
+                maxWidth="max-w-2xl"
+                sheetClassName="bg-white dark:bg-gray-800 sm:rounded-[2.5rem] sm:h-[90vh]"
+            >
+                <div className="p-5 sm:p-8 border-b dark:border-gray-700 flex justify-between items-center shrink-0">
+                    <div>
+                        <h2 className="text-xl sm:text-2xl font-bold text-dark dark:text-white uppercase tracking-tight flex items-center gap-3 leading-none">
+                            <FaUser className="text-primary" /> {editingLead ? 'Expediente Cliente' : 'Nuevo Registro CRM'}
+                        </h2>
+                        <p className="text-[10px] text-gray-400 font-bold uppercase mt-2 tracking-widest italic">Ficha Detallada de Seguimiento</p>
+                    </div>
+                    <button onClick={() => setShowModal(false)} className="p-2 text-gray-400 hover:text-gray-600 dark:hover:text-white transition-colors"><FaTimes size={22} /></button>
+                </div>
+                
+                <form onSubmit={handleSave} className="p-5 sm:p-8 space-y-8 overflow-y-auto overscroll-contain custom-scrollbar flex-1">
                             <div className="space-y-4">
                                 <h4 className="text-[10px] font-black text-primary uppercase tracking-[0.2em] italic">Identidad y Contacto</h4>
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -539,16 +551,13 @@ const Leads = ({ defaultTab }) => {
                             </div>
                         </form>
 
-                        <div className="p-8 border-t dark:border-gray-700 flex flex-col sm:flex-row gap-3 bg-gray-50 dark:bg-gray-900/40 shrink-0">
+                        <div className="p-5 sm:p-8 pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] border-t dark:border-gray-700 flex flex-col sm:flex-row gap-3 bg-gray-50 dark:bg-gray-900/40 shrink-0">
                             <button type="button" onClick={() => setShowModal(false)} className="flex-1 py-4 rounded-2xl font-black uppercase text-[10px] bg-white dark:bg-gray-800 text-gray-500 border border-gray-200 dark:border-gray-700 shadow-sm">Cancelar</button>
                             <button onClick={handleSave} className="flex-[2] py-4 rounded-2xl font-black uppercase text-[10px] bg-primary text-white shadow-2xl shadow-primary/30 flex items-center justify-center gap-3">
                                 <FaSave size={16} /> {editingLead ? 'Guardar Expediente' : 'Finalizar Registro'}
                             </button>
                         </div>
-                    </div>
-                </div>,
-                document.body
-            )}
+            </DraggableBottomSheet>
         </div>
     );
 };

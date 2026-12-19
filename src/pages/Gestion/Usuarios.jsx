@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { useGestion } from "./context/GestionContext";
 import { useAuth } from "../../context/AuthContext";
 import apiClient, { fetchPostalCodeData as apiFetchPostalCode } from "@/api/apiClient";
+import DraggableBottomSheet from "../../components/common/DraggableBottomSheet";
 import Swal from 'sweetalert2';
 import { toast } from 'sonner';
 import { 
@@ -13,46 +14,6 @@ import {
   FaExclamationTriangle, FaCrosshairs, FaBuilding, FaUser,
   FaClock, FaUsers, FaExternalLinkAlt, FaCheckCircle
 } from 'react-icons/fa';
-
-// Cabecera táctil estilo Bottom Sheet para dispositivos móviles
-const MobileSheetHeader = ({ isExpanded, onToggleExpand, onClose, canExpand = true }) => {
-  const touchStartY = useRef(0);
-  const handleTouchStart = (e) => { touchStartY.current = e.touches[0].clientY; };
-  const handleTouchEnd = (e) => {
-    const diffY = e.changedTouches[0].clientY - touchStartY.current;
-    if (diffY > 60) {
-      if (isExpanded && canExpand) onToggleExpand();
-      else onClose();
-    } else if (diffY < -60 && !isExpanded && canExpand) {
-      onToggleExpand();
-    }
-  };
-
-  return (
-    <div 
-      className="w-full pt-3 pb-2 flex flex-col items-center justify-center sm:hidden select-none touch-manipulation cursor-grab active:cursor-grabbing flex-shrink-0 bg-transparent"
-      onTouchStart={handleTouchStart}
-      onTouchEnd={handleTouchEnd}
-    >
-      <button 
-        type="button"
-        onClick={() => { if (!canExpand) onClose(); else onToggleExpand(); }}
-        className="group flex flex-col items-center justify-center px-8 py-1 active:scale-95 focus:outline-none touch-manipulation"
-      >
-        <div 
-          className={`h-1.5 rounded-full transition-all duration-300 ease-out ${
-            isExpanded 
-              ? 'bg-primary dark:bg-blue-400 w-16 shadow-xs' 
-              : 'bg-gray-300 dark:bg-gray-600 w-12'
-          }`} 
-        />
-        <span className="text-[9px] font-bold text-gray-400 dark:text-gray-500 mt-1 uppercase tracking-wider">
-          {canExpand ? (isExpanded ? 'Desliza para bajar' : 'Toca para abrir más') : 'Desliza para bajar'}
-        </span>
-      </button>
-    </div>
-  );
-};
 
 // Componente Principal de Gestión de Clientes
 const ManageClients = ({ selectedStoreFilter, setStoreFilter }) => {
@@ -1262,20 +1223,14 @@ const ManageClients = ({ selectedStoreFilter, setStoreFilter }) => {
         </div>
       )}
 
-      {/* 4. Modal para Crear / Editar Cliente (Portal + MobileSheetHeader) */}
-      {isModalOpen && createPortal(
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
-          <div 
-            className={`bg-white dark:bg-gray-800 rounded-t-[2.5rem] sm:rounded-3xl w-full max-w-xl shadow-2xl overflow-hidden border border-gray-100 dark:border-gray-700 flex flex-col transition-all duration-300 ${
-              isModalExpanded ? 'h-[95vh]' : 'max-h-[90vh]'
-            }`}
-          >
-            {/* Header móvil deslizante */}
-            <MobileSheetHeader 
-              isExpanded={isModalExpanded} 
-              onToggleExpand={() => setIsModalExpanded(!isModalExpanded)} 
-              onClose={() => setIsModalOpen(false)} 
-            />
+      {/* 4. Modal para Crear / Editar Cliente (Draggable Bottom Sheet) */}
+      <DraggableBottomSheet
+        isOpen={isModalOpen}
+        onClose={() => setIsModalOpen(false)}
+        expandable={true}
+        maxWidth="max-w-xl"
+        className="dark:bg-gray-800"
+      >
 
             {/* Cabecera del Modal */}
             <div className="p-4 sm:p-6 border-b border-gray-100 dark:border-gray-700 flex justify-between items-center bg-gray-50/50 dark:bg-gray-900/50">
@@ -1650,22 +1605,16 @@ const ManageClients = ({ selectedStoreFilter, setStoreFilter }) => {
                 </button>
               </div>
             </form>
-          </div>
-        </div>,
-        document.body
-      )}
+      </DraggableBottomSheet>
 
-      {/* 5. Modal de Exportación y Respaldo de Clientes */}
-      {isExportModalOpen && createPortal(
-        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/60 backdrop-blur-sm animate-fade-in">
-          <div className="bg-white dark:bg-gray-800 rounded-t-[2.5rem] sm:rounded-3xl w-full max-w-lg shadow-2xl overflow-hidden border border-gray-100 dark:border-gray-700">
-            {/* Header móvil */}
-            <MobileSheetHeader 
-              isExpanded={false} 
-              onToggleExpand={() => {}} 
-              onClose={() => setIsExportModalOpen(false)} 
-              canExpand={false} 
-            />
+      {/* 5. Modal de Exportación y Respaldo de Clientes (Draggable Bottom Sheet) */}
+      <DraggableBottomSheet
+        isOpen={isExportModalOpen}
+        onClose={() => setIsExportModalOpen(false)}
+        expandable={false}
+        maxWidth="max-w-lg"
+        className="dark:bg-gray-800"
+      >
 
             <div className="p-5 sm:p-6 border-b border-gray-100 dark:border-gray-700 flex justify-between items-center bg-gradient-to-r from-emerald-500/10 to-teal-500/10">
               <div className="flex items-center gap-3">
@@ -1776,10 +1725,7 @@ const ManageClients = ({ selectedStoreFilter, setStoreFilter }) => {
                 </button>
               </div>
             </div>
-          </div>
-        </div>,
-        document.body
-      )}
+      </DraggableBottomSheet>
     </div>
   );
 };

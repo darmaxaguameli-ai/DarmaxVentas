@@ -7,6 +7,7 @@ import { registerLocale } from 'react-datepicker';
 import es from 'date-fns/locale/es'; // Importar el locale español
 import { format, parseISO } from 'date-fns'; // Importar format y parseISO de date-fns para manejo de fechas
 import { formatDate } from '@/utils/formatters';
+import DraggableBottomSheet from "../../components/common/DraggableBottomSheet";
 
 registerLocale('es', es); // Registrar el locale español
 
@@ -98,11 +99,28 @@ const ExpenseModal = ({ isOpen, onClose, expenseToEdit, onSave }) => {
     const isEditing = !!expenseToEdit;
 
     return (
-        <div className="fixed inset-0 bg-black bg-opacity-50 z-50 flex justify-center items-center p-4">
-            <div className="bg-white dark:bg-gray-800 p-6 rounded-lg shadow-xl w-full max-w-lg">
-                <h2 className="text-2xl font-bold mb-4 text-[#111418] dark:text-white">
-                    {isEditing ? "Editar Gasto" : "Agregar Nuevos Gastos"}
-                </h2>
+        <DraggableBottomSheet
+            isOpen={isOpen}
+            onClose={onClose}
+            expandable={true}
+            showHandleClose={true}
+            maxWidth="max-w-lg"
+            sheetClassName="bg-white dark:bg-gray-800"
+        >
+            <div className="p-5 sm:p-6 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))] overflow-y-auto overscroll-contain flex-1 custom-scrollbar">
+                <div className="flex items-center justify-between mb-4">
+                    <h2 className="text-xl sm:text-2xl font-bold text-[#111418] dark:text-white">
+                        {isEditing ? "Editar Gasto" : "Agregar Nuevos Gastos"}
+                    </h2>
+                    <button
+                        type="button"
+                        onClick={onClose}
+                        aria-label="Cerrar"
+                        className="hidden sm:flex w-8 h-8 rounded-full items-center justify-center text-gray-400 hover:text-gray-600 dark:hover:text-white hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
+                    >
+                        <span className="material-symbols-outlined text-lg">close</span>
+                    </button>
+                </div>
                 
                 {error && <p className="text-red-500 text-sm mb-4">{error}</p>}
 
@@ -196,7 +214,7 @@ const ExpenseModal = ({ isOpen, onClose, expenseToEdit, onSave }) => {
                     </button>
                 </div>
             </div>
-        </div>
+        </DraggableBottomSheet>
     );
 };
 
@@ -281,7 +299,37 @@ const Gastos = () => {
               expenseToEdit={expenseToEdit}
             />
             
-            <div className="bg-white dark:bg-gray-800 rounded-lg shadow overflow-x-auto">
+            {/* Tarjetas en Celular */}
+            <div className="md:hidden space-y-3">
+                {expenses.length === 0 ? (
+                    <div className="p-10 text-center bg-white dark:bg-gray-800 rounded-3xl border border-gray-100 dark:border-gray-700 text-gray-400 font-bold text-xs uppercase">
+                        No hay gastos registrados
+                    </div>
+                ) : (
+                    expenses.map((item) => (
+                        <div key={item.id} className="p-4 bg-white dark:bg-gray-800 rounded-3xl border border-gray-100 dark:border-gray-700 shadow-xs space-y-3">
+                            <div className="flex items-start justify-between gap-3">
+                                <div className="min-w-0">
+                                    <p className="font-bold text-gray-900 dark:text-white text-sm leading-snug">{item.description}</p>
+                                    <p className="text-xs text-gray-400 mt-0.5">
+                                        {formatDate(item.date, { day: '2-digit', month: '2-digit', year: 'numeric' })}
+                                    </p>
+                                </div>
+                                <p className="font-black text-red-500 text-lg shrink-0">
+                                    ${(item.amount || 0).toFixed(2)}
+                                </p>
+                            </div>
+                            <div className="flex justify-end gap-2 pt-2.5 border-t border-gray-100 dark:border-gray-700/70">
+                                <button onClick={() => handleOpenModal(item)} className="px-4 py-2 rounded-xl bg-blue-50 dark:bg-blue-900/30 text-primary dark:text-blue-300 text-xs font-bold active:scale-95 transition-transform">Editar</button>
+                                <button onClick={() => handleDelete(item.id)} className="px-4 py-2 rounded-xl bg-red-50 dark:bg-red-900/30 text-red-500 text-xs font-bold active:scale-95 transition-transform">Eliminar</button>
+                            </div>
+                        </div>
+                    ))
+                )}
+            </div>
+
+            {/* Tabla en Escritorio */}
+            <div className="hidden md:block bg-white dark:bg-gray-800 rounded-2xl shadow overflow-x-auto">
                 <table className="min-w-full">
                     <thead className="bg-gray-50 dark:bg-gray-700">
                         <tr>

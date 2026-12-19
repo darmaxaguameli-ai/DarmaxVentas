@@ -3,6 +3,7 @@ import {
     FaRocket, FaBalanceScale, FaTools, FaUserShield, 
     FaCheckCircle, FaTimes, FaArrowRight 
 } from 'react-icons/fa';
+import DraggableBottomSheet from '../../../components/common/DraggableBottomSheet';
 
 const APP_VERSION = '2.1.0'; // Cambia esto para volver a mostrar el modal en futuras actualizaciones
 
@@ -26,11 +27,16 @@ const WelcomeModal = () => {
     if (!isOpen) return null;
 
     return (
-        <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/70 backdrop-blur-md animate-in fade-in duration-300">
-            <div className="bg-white dark:bg-gray-800 rounded-[3rem] w-full max-w-2xl shadow-2xl overflow-hidden border border-gray-100 dark:border-gray-700 flex flex-col animate-in zoom-in-95 duration-500">
-                
+        <DraggableBottomSheet
+            isOpen={isOpen}
+            onClose={handleClose}
+            expandable={true}
+            showHandleClose={true}
+            maxWidth="max-w-2xl"
+            sheetClassName="bg-white dark:bg-gray-800 sm:rounded-[2.5rem]"
+        >
                 {/* Header con gradiente */}
-                <div className="p-8 bg-gradient-to-br from-primary to-blue-700 text-white relative overflow-hidden shrink-0">
+                <div className="p-6 sm:p-8 bg-gradient-to-br from-primary to-blue-700 text-white relative overflow-hidden shrink-0">
                     <div className="relative z-10">
                         <div className="flex items-center gap-3 mb-2">
                             <span className="bg-white/20 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest border border-white/20">
@@ -102,7 +108,7 @@ const WelcomeModal = () => {
                 </div>
 
                 {/* Footer / Acción */}
-                <div className="p-8 bg-gray-50 dark:bg-gray-900/40 border-t dark:border-gray-700 flex flex-col sm:flex-row items-center justify-between gap-4">
+                <div className="p-5 sm:p-8 pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] bg-gray-50 dark:bg-gray-900/40 border-t dark:border-gray-700 flex flex-col sm:flex-row items-center justify-between gap-4 shrink-0">
                     <div className="flex items-center gap-2 text-emerald-500 font-bold text-[10px] uppercase tracking-widest">
                         <FaCheckCircle /> Sistema Actualizado
                     </div>
@@ -113,8 +119,7 @@ const WelcomeModal = () => {
                         Empezar a trabajar <FaArrowRight className="group-hover:translate-x-1 transition-transform" />
                     </button>
                 </div>
-            </div>
-        </div>
+        </DraggableBottomSheet>
     );
 };
 

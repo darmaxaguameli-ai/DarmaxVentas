@@ -9,6 +9,7 @@ import { toast } from 'sonner';
 import Swal from 'sweetalert2';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
+import DraggableBottomSheet from '../../components/common/DraggableBottomSheet';
 
 const CRM = () => {
     const [leads, setLeads] = useState([]);
@@ -36,19 +37,30 @@ const CRM = () => {
         const data = Object.fromEntries(formData.entries());
         
         try {
-            await createLead(data);
+            const created = await createLead(data);
+            if (created?.id) {
+                setLeads(prev => [created, ...prev]);
+            } else {
+                loadLeads();
+            }
             toast.success('Prospecto registrado correctamente');
             setShowLeadModal(false);
-            loadLeads();
         } catch (e) { toast.error('Error al guardar prospecto'); }
     };
 
     const handleStatusChange = async (id, newStatus) => {
+        const previousLeads = leads;
+        setLeads(prev => prev.map(l => l.id === id ? { ...l, status: newStatus } : l));
         try {
-            await updateLead(id, { status: newStatus });
+            const updated = await updateLead(id, { status: newStatus });
+            if (updated?.id) {
+                setLeads(prev => prev.map(l => l.id === id ? { ...l, ...updated } : l));
+            }
             toast.success(`Estatus actualizado a ${newStatus}`);
-            loadLeads();
-        } catch (e) { toast.error('Error al actualizar estatus'); }
+        } catch (e) {
+            setLeads(previousLeads);
+            toast.error('Error al actualizar estatus');
+        }
     };
 
     const filteredLeads = leads.filter(l => 
@@ -161,25 +173,29 @@ const CRM = () => {
             </div>
 
             {/* Modal Nuevo Prospecto */}
-            {showLeadModal && (
-                <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-300">
-                    <div className="bg-white dark:bg-gray-800 p-8 rounded-[3rem] shadow-2xl w-full max-w-lg animate-in zoom-in duration-300">
-                        <div className="flex justify-between items-start mb-6">
-                            <h2 className="text-2xl font-black text-gray-800 dark:text-white uppercase tracking-tight flex items-center gap-3">Captar Lead</h2>
-                            <button onClick={() => setShowLeadModal(false)} className="text-gray-400 hover:text-red-500"><FaTimes size={20}/></button>
-                        </div>
-                        <form onSubmit={handleAddLead} className="space-y-4">
-                            <div><label className="text-[9px] font-black text-gray-400 uppercase tracking-widest mb-1.5 block italic">Nombre Completo *</label><input name="nombre" required className="w-full input-style font-black text-sm uppercase" placeholder="Ej: Juan Pérez" /></div>
-                            <div className="grid grid-cols-2 gap-4">
-                                <div><label className="text-[9px] font-black text-gray-400 uppercase tracking-widest mb-1.5 block italic">Teléfono (10 dígitos) *</label><input name="telefono" required pattern="[0-9]{10}" className="w-full input-style font-black" placeholder="33XXXXXXXX" /></div>
-                                <div><label className="text-[9px] font-black text-gray-400 uppercase tracking-widest mb-1.5 block italic">Interés / Paquete</label><select name="paqueteVendido" className="w-full input-style font-black text-[10px] uppercase"><option value="VENDING_ATLANTS_300">Atlantis 300</option><option value="MOSTRADOR">Mostrador</option><option value="PLANTA_INDUSTRIAL">Planta Industrial</option></select></div>
-                            </div>
-                            <div><label className="text-[9px] font-black text-gray-400 uppercase tracking-widest mb-1.5 block italic">Observaciones</label><textarea name="notas" className="w-full input-style text-xs h-24 resize-none" placeholder="¿Qué necesita el cliente?" /></div>
-                            <button type="submit" className="w-full py-4 bg-indigo-500 text-white font-black rounded-3xl uppercase tracking-widest text-[10px] shadow-2xl shadow-indigo-500/20">Registrar en Cartera</button>
-                        </form>
+            <DraggableBottomSheet
+                isOpen={showLeadModal}
+                onClose={() => setShowLeadModal(false)}
+                expandable={false}
+                maxWidth="max-w-lg"
+                sheetClassName="bg-white dark:bg-gray-800 sm:rounded-[2.5rem]"
+            >
+                <div className="p-6 sm:p-8 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))] overflow-y-auto overscroll-contain">
+                    <div className="flex justify-between items-start mb-6">
+                        <h2 className="text-2xl font-black text-gray-800 dark:text-white uppercase tracking-tight flex items-center gap-3">Captar Lead</h2>
+                        <button type="button" onClick={() => setShowLeadModal(false)} className="p-2 text-gray-400 hover:text-red-500"><FaTimes size={20}/></button>
                     </div>
+                    <form onSubmit={handleAddLead} className="space-y-4">
+                        <div><label className="text-[9px] font-black text-gray-400 uppercase tracking-widest mb-1.5 block italic">Nombre Completo *</label><input name="nombre" required className="w-full input-style font-black text-sm uppercase" placeholder="Ej: Juan Pérez" /></div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div><label className="text-[9px] font-black text-gray-400 uppercase tracking-widest mb-1.5 block italic">Teléfono (10 dígitos) *</label><input name="telefono" required pattern="[0-9]{10}" className="w-full input-style font-black" placeholder="33XXXXXXXX" /></div>
+                            <div><label className="text-[9px] font-black text-gray-400 uppercase tracking-widest mb-1.5 block italic">Interés / Paquete</label><select name="paqueteVendido" className="w-full input-style font-black text-[10px] uppercase"><option value="VENDING_ATLANTS_300">Atlantis 300</option><option value="MOSTRADOR">Mostrador</option><option value="PLANTA_INDUSTRIAL">Planta Industrial</option></select></div>
+                        </div>
+                        <div><label className="text-[9px] font-black text-gray-400 uppercase tracking-widest mb-1.5 block italic">Observaciones</label><textarea name="notas" className="w-full input-style text-xs h-24 resize-none" placeholder="¿Qué necesita el cliente?" /></div>
+                        <button type="submit" className="w-full py-4 bg-indigo-500 text-white font-black rounded-3xl uppercase tracking-widest text-[10px] shadow-2xl shadow-indigo-500/20">Registrar en Cartera</button>
+                    </form>
                 </div>
-            )}
+            </DraggableBottomSheet>
         </div>
     );
 };

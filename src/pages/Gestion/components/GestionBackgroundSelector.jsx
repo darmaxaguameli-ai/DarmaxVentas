@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useMemo } from "react";
 import { triggerHaptic } from "../../../utils/haptics";
+import DraggableBottomSheet from "../../../components/common/DraggableBottomSheet";
 
 export const BACKGROUND_PRESETS = [
   // 🎨 COLORES SÓLIDOS & TONOS PASTELES SUAVES (ALTO CONFORT VISUAL Y GLASSMORPHISM)
@@ -270,19 +271,17 @@ const GestionBackgroundSelector = ({ activePreset, onSelectPreset }) => {
       </button>
 
       {/* Modal flotante de selección de fondos */}
-      {isOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 select-none animate-in fade-in duration-200">
-          {/* Backdrop */}
-          <div
-            className="fixed inset-0 bg-black/50 backdrop-blur-sm transition-opacity"
-            onClick={() => setIsOpen(false)}
-            aria-hidden="true"
-          />
-
+      <DraggableBottomSheet
+        isOpen={isOpen}
+        onClose={() => setIsOpen(false)}
+        expandable={true}
+        maxWidth="max-w-2xl"
+        sheetClassName="bg-white/95 dark:bg-gray-900/95 backdrop-blur-3xl border-white/80 dark:border-white/10"
+      >
           {/* Caja de contenido Glassmorphic */}
           <div
             ref={modalRef}
-            className="relative w-full max-w-2xl bg-white/95 dark:bg-gray-900/95 backdrop-blur-3xl rounded-3xl p-5 sm:p-6 shadow-2xl border border-white/80 dark:border-white/10 z-10 flex flex-col max-h-[88vh]"
+            className="flex flex-col flex-1 min-h-0 p-5 sm:p-6 pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] select-none overflow-hidden"
           >
             {/* Header del Modal */}
             <div className="flex items-center justify-between pb-3 border-b border-gray-100 dark:border-gray-800 flex-shrink-0">
@@ -487,8 +486,7 @@ const GestionBackgroundSelector = ({ activePreset, onSelectPreset }) => {
               )}
             </div>
           </div>
-        </div>
-      )}
+      </DraggableBottomSheet>
     </>
   );
 };

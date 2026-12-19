@@ -4,6 +4,7 @@ import React, {
   useReducer,
   useCallback,
   useEffect,
+  useRef,
 } from "react";
 import { useAuth } from "../../../context/AuthContext";
 import { PERMISSIONS } from "../../../constants/permissions";
@@ -126,23 +127,97 @@ const gestionReducer = (state, action) => {
         empleados: action.payload.empleados || state.empleados,
         franchises: action.payload.franchises || state.franchises,
         stores: action.payload.stores || state.stores,
-        installationModels: action.payload.installationModels || state.installationModels, // Nuevo
+        installationModels: action.payload.installationModels || state.installationModels,
         loading: false,
       };
+    case "SET_COLLECTION":
+      return {
+        ...state,
+        [action.key]: action.payload,
+      };
+    case "ADD_ITEM": {
+      const current = Array.isArray(state[action.key]) ? state[action.key] : [];
+      if (!action.payload) return state;
+      const exists = action.payload.id !== undefined && current.some((item) => item.id === action.payload.id);
+      return {
+        ...state,
+        [action.key]: exists
+          ? current.map((item) => (item.id === action.payload.id ? { ...item, ...action.payload } : item))
+          : [action.payload, ...current],
+      };
+    }
+    case "UPDATE_ITEM": {
+      const current = Array.isArray(state[action.key]) ? state[action.key] : [];
+      if (!action.payload) return state;
+      return {
+        ...state,
+        [action.key]: current.map((item) =>
+          item.id === action.id ? { ...item, ...action.payload } : item
+        ),
+      };
+    }
+    case "DELETE_ITEM": {
+      const current = Array.isArray(state[action.key]) ? state[action.key] : [];
+      return {
+        ...state,
+        [action.key]: current.filter((item) => item.id !== action.id),
+      };
+    }
+    case "DELETE_ITEMS_BATCH": {
+      const current = Array.isArray(state[action.key]) ? state[action.key] : [];
+      const toRemove = new Set(action.ids || []);
+      return {
+        ...state,
+        [action.key]: current.filter((item) => !toRemove.has(item.id)),
+      };
+    }
     default:
       return state;
   }
 };
 
+const COLLECTION_FETCHERS = {
+  inventory: apiFetchProducts,
+  installationMaterials: apiFetchInstallationMaterials,
+  users: apiFetchUsers,
+  roles: apiFetchRoles,
+  income: apiFetchIncomes,
+  expenses: apiFetchExpenses,
+  waterTypes: apiFetchWaterTypes,
+  servicePrices: apiFetchServicePrices,
+  jugBrands: apiFetchJugBrands,
+  empleados: apiFetchEmpleados,
+  franchises: apiFetchFranchises,
+  stores: apiFetchStores,
+  installationModels: apiFetchInstallationModels,
+  clients: apiFetchClients,
+};
 
 export const GestionProvider = ({ children }) => {
   const [state, dispatch] = useReducer(gestionReducer, initialState);
   const { isAuthenticated, loading: authLoading, hasPermission } = useAuth();
+  const hasLoadedOnceRef = useRef(false);
 
-  const fetchManagementData = useCallback(async () => {
+  const refreshCollection = useCallback(async (key) => {
+    const fetcher = COLLECTION_FETCHERS[key];
+    if (!fetcher || !isAuthenticated) return null;
+    try {
+      const data = await fetcher();
+      dispatch({ type: "SET_COLLECTION", key, payload: data });
+      return data;
+    } catch (err) {
+      console.warn(`[GestionContext] Error refrescando ${key}:`, err?.message || err);
+      return null;
+    }
+  }, [isAuthenticated]);
+
+  const fetchManagementData = useCallback(async (options = {}) => {
     if (!isAuthenticated) return;
 
-    dispatch({ type: "SET_LOADING", payload: true });
+    const silent = Boolean(options?.silent) || hasLoadedOnceRef.current;
+    if (!silent) {
+      dispatch({ type: "SET_LOADING", payload: true });
+    }
 
     // Helper tolerante a fallos: un 403 en un módulo ajeno NUNCA debe romper la carga del resto
     const safeFetch = (fn, allowed = true, fallback = []) => {
@@ -215,6 +290,7 @@ export const GestionProvider = ({ children }) => {
         safeFetch(apiFetchClients, true),
       ]);
 
+      hasLoadedOnceRef.current = true;
       dispatch({
         type: "SET_INITIAL_DATA",
         payload: {
@@ -245,63 +321,81 @@ export const GestionProvider = ({ children }) => {
     }
   }, [authLoading, isAuthenticated, fetchManagementData]);
 
-  const createCrudActions = (modelName, api, label) => ({
+  // Actualizaciones incrementales en memoria: 0 recargas completas de 14 tablas
+  const createCrudActions = (modelName, stateKey, api, label) => ({
     [`add${label || modelName}`]: useCallback(async (data) => {
       try {
         const newRecord = await api[`create${modelName}`](data);
-        await fetchManagementData();
+        if (newRecord && typeof newRecord === "object" && newRecord.id !== undefined) {
+          dispatch({ type: "ADD_ITEM", key: stateKey, payload: newRecord });
+        } else {
+          await refreshCollection(stateKey);
+        }
         return newRecord;
       } catch (error) {
         Swal.fire('Error', `Error al añadir: ${error.message}`, 'error');
         throw error;
       }
-    }, [fetchManagementData]),
+    }, [refreshCollection]),
     [`update${label || modelName}`]: useCallback(async (id, data) => {
       try {
         const updatedRecord = await api[`update${modelName}`](id, data);
-        await fetchManagementData();
+        if (updatedRecord && typeof updatedRecord === "object") {
+          dispatch({ type: "UPDATE_ITEM", key: stateKey, id, payload: updatedRecord });
+        } else {
+          await refreshCollection(stateKey);
+        }
         return updatedRecord;
       } catch (error) {
         Swal.fire('Error', `Error al actualizar: ${error.message}`, 'error');
         throw error;
       }
-    }, [fetchManagementData]),
+    }, [refreshCollection]),
     [`delete${label || modelName}`]: useCallback(async (id) => {
       try {
         await api[`delete${modelName}`](id);
-        await fetchManagementData();
+        dispatch({ type: "DELETE_ITEM", key: stateKey, id });
       } catch (error) {
         Swal.fire('Error', `Error al eliminar: ${error.message}`, 'error');
         throw error;
       }
-    }, [fetchManagementData]),
+    }, []),
   });
 
-  const productActions = createCrudActions('Product', { createProduct: apiCreateProduct, updateProduct: apiUpdateProduct, deleteProduct: apiDeleteProduct });
+  const productActions = {
+    ...createCrudActions('Product', 'inventory', { createProduct: apiCreateProduct, updateProduct: apiUpdateProduct, deleteProduct: apiDeleteProduct }),
+    removeProductsLocal: useCallback((ids) => {
+      dispatch({ type: "DELETE_ITEMS_BATCH", key: "inventory", ids });
+    }, []),
+  };
   
   // Acciones para CLIENTES (Ahora conectados directamente a la API de Cliente)
-  const clientActions = createCrudActions('Client', { createClient: apiCreateClient, updateClient: apiUpdateClient, deleteClient: apiDeleteClient }, 'Client');
+  const clientActions = createCrudActions('Client', 'clients', { createClient: apiCreateClient, updateClient: apiUpdateClient, deleteClient: apiDeleteClient }, 'Client');
   
-  const waterTypeActions = createCrudActions('WaterType', { createWaterType: apiCreateWaterType, updateWaterType: apiUpdateWaterType, deleteWaterType: apiDeleteWaterType });
-  const servicePriceActions = createCrudActions('ServicePrice', { createServicePrice: apiCreateServicePrice, updateServicePrice: apiUpdateServicePrice, deleteServicePrice: apiDeleteServicePrice });
+  const waterTypeActions = createCrudActions('WaterType', 'waterTypes', { createWaterType: apiCreateWaterType, updateWaterType: apiUpdateWaterType, deleteWaterType: apiDeleteWaterType });
+  const servicePriceActions = createCrudActions('ServicePrice', 'servicePrices', { createServicePrice: apiCreateServicePrice, updateServicePrice: apiUpdateServicePrice, deleteServicePrice: apiDeleteServicePrice });
   const jugBrandActions = {
-    ...createCrudActions('JugBrand', { createJugBrand: apiCreateJugBrand, updateJugBrand: apiUpdateJugBrand, deleteJugBrand: apiDeleteJugBrand }),
+    ...createCrudActions('JugBrand', 'jugBrands', { createJugBrand: apiCreateJugBrand, updateJugBrand: apiUpdateJugBrand, deleteJugBrand: apiDeleteJugBrand }),
     reorderJugBrands: useCallback(async (orderedIds) => {
       try {
         const result = await apiReorderJugBrands(orderedIds);
-        await fetchManagementData();
+        if (Array.isArray(result)) {
+          dispatch({ type: "SET_COLLECTION", key: "jugBrands", payload: result });
+        } else {
+          await refreshCollection("jugBrands");
+        }
         return result;
       } catch (error) {
         Swal.fire('Error', `Error al reordenar: ${error.message}`, 'error');
         throw error;
       }
-    }, [fetchManagementData])
+    }, [refreshCollection])
   };
-  const expenseActions = createCrudActions('Expense', { createExpense: apiCreateExpense, updateExpense: apiUpdateExpense, deleteExpense: apiDeleteExpense });
-  const incomeActions = createCrudActions('Income', { createIncome: apiCreateIncome, updateIncome: apiUpdateIncome, deleteIncome: apiDeleteIncome });
+  const expenseActions = createCrudActions('Expense', 'expenses', { createExpense: apiCreateExpense, updateExpense: apiUpdateExpense, deleteExpense: apiDeleteExpense });
+  const incomeActions = createCrudActions('Income', 'income', { createIncome: apiCreateIncome, updateIncome: apiUpdateIncome, deleteIncome: apiDeleteIncome });
   
   const empleadoActions = {
-    ...createCrudActions('Empleado', { 
+    ...createCrudActions('Empleado', 'empleados', { 
         createEmpleado: apiCreateEmpleado, 
         updateEmpleado: apiUpdateEmpleado, 
         deleteEmpleado: apiDeleteEmpleado 
@@ -309,6 +403,7 @@ export const GestionProvider = ({ children }) => {
     addEmpleado: useCallback(async (data) => {
         try {
             let userId = data.userId;
+            let createdUser = null;
             if (data._createAccount) {
                 const userPayload = {
                     name: data.nombreCompleto,
@@ -316,21 +411,32 @@ export const GestionProvider = ({ children }) => {
                     password: data._createAccount.password,
                     roleIds: data._createAccount.roleIds,
                     sexo: data._createAccount.sexo,
-                    storeId: data._createAccount.storeId, // ✅ Vincular sucursal
-                    type: 'COLABORADOR', // ✅ Asegurar que el backend sepa que es colaborador
+                    storeId: data._createAccount.storeId,
+                    type: 'COLABORADOR',
                     phone: data.telefono,
                     street: data.street,
                     neighborhood: data.neighborhood,
                     city: data.city,
                     postalCode: data.postalCode
                 };
-                const newUser = await apiCreateUser(userPayload);
-                userId = newUser.id;
+                createdUser = await apiCreateUser(userPayload);
+                userId = createdUser.id;
+                if (createdUser?.id) {
+                    dispatch({ type: "ADD_ITEM", key: "users", payload: createdUser });
+                }
             }
             const { _createAccount, ...empleadoPayload } = data;
             const finalPayload = { ...empleadoPayload, userId };
             const newEmpleado = await apiCreateEmpleado(finalPayload);
-            await fetchManagementData();
+            if (newEmpleado?.id) {
+                dispatch({
+                    type: "ADD_ITEM",
+                    key: "empleados",
+                    payload: createdUser && !newEmpleado.user ? { ...newEmpleado, user: createdUser } : newEmpleado
+                });
+            } else {
+                await refreshCollection("empleados");
+            }
             Swal.fire('Éxito', 'Personal registrado correctamente.', 'success');
             return newEmpleado;
         } catch (error) {
@@ -338,9 +444,10 @@ export const GestionProvider = ({ children }) => {
             Swal.fire('Error', `No se pudo completar el registro: ${error.response?.data?.error || error.message}`, 'error');
             throw error;
         }
-    }, [fetchManagementData]),
+    }, [refreshCollection]),
     updateEmpleado: useCallback(async (id, data) => {
         try {
+            let syncedUser = null;
             // Actualizar cuenta de usuario si está vinculada
             if (data.userId && data.roleIds) {
                 const userPayload = {
@@ -358,9 +465,11 @@ export const GestionProvider = ({ children }) => {
                 if (data.newPassword) {
                     userPayload.password = data.newPassword;
                 }
-                await apiUpdateUser(data.userId, userPayload);
+                syncedUser = await apiUpdateUser(data.userId, userPayload);
+                if (syncedUser?.id) {
+                    dispatch({ type: "UPDATE_ITEM", key: "users", id: syncedUser.id, payload: syncedUser });
+                }
             } else if (!data.userId && data._createAccount) {
-                // Si antes no tenía cuenta y ahora le habilitaron el acceso
                 const userPayload = {
                     name: data.nombreCompleto,
                     email: data._createAccount.email,
@@ -375,13 +484,25 @@ export const GestionProvider = ({ children }) => {
                     city: data.city,
                     postalCode: data.postalCode
                 };
-                const newUser = await apiCreateUser(userPayload);
-                data.userId = newUser.id;
+                syncedUser = await apiCreateUser(userPayload);
+                data.userId = syncedUser.id;
+                if (syncedUser?.id) {
+                    dispatch({ type: "ADD_ITEM", key: "users", payload: syncedUser });
+                }
             }
 
             const { _createAccount, newPassword, ...empleadoPayload } = data;
             const updatedRecord = await apiUpdateEmpleado(id, empleadoPayload);
-            await fetchManagementData();
+            if (updatedRecord?.id) {
+                dispatch({
+                    type: "UPDATE_ITEM",
+                    key: "empleados",
+                    id,
+                    payload: syncedUser && !updatedRecord.user ? { ...updatedRecord, user: syncedUser } : updatedRecord
+                });
+            } else {
+                await refreshCollection("empleados");
+            }
             Swal.fire('Éxito', 'Expediente actualizado exitosamente.', 'success');
             return updatedRecord;
         } catch (error) {
@@ -389,20 +510,21 @@ export const GestionProvider = ({ children }) => {
             Swal.fire('Error', `Error al actualizar: ${error.message}`, 'error');
             throw error;
         }
-    }, [fetchManagementData])
+    }, [refreshCollection])
   };
 
-  const franchiseActions = createCrudActions('Franchise', { createFranchise: apiCreateFranchise, updateFranchise: apiUpdateFranchise, deleteFranchise: apiDeleteFranchise });
-  const storeActions = createCrudActions('Store', { createStore: apiCreateStore, updateStore: apiUpdateStore, deleteStore: apiDeleteStore });
-  const installationModelActions = createCrudActions('InstallationModel', { createInstallationModel: apiCreateInstallationModel, updateInstallationModel: apiUpdateInstallationModel, deleteInstallationModel: apiDeleteInstallationModel });
-  const installationMaterialActions = createCrudActions('InstallationMaterial', { createInstallationMaterial: apiCreateInstallationMaterial, updateInstallationMaterial: apiUpdateInstallationMaterial, deleteInstallationMaterial: apiDeleteInstallationMaterial });
+  const franchiseActions = createCrudActions('Franchise', 'franchises', { createFranchise: apiCreateFranchise, updateFranchise: apiUpdateFranchise, deleteFranchise: apiDeleteFranchise });
+  const storeActions = createCrudActions('Store', 'stores', { createStore: apiCreateStore, updateStore: apiUpdateStore, deleteStore: apiDeleteStore });
+  const installationModelActions = createCrudActions('InstallationModel', 'installationModels', { createInstallationModel: apiCreateInstallationModel, updateInstallationModel: apiUpdateInstallationModel, deleteInstallationModel: apiDeleteInstallationModel });
+  const installationMaterialActions = createCrudActions('InstallationMaterial', 'installationMaterials', { createInstallationMaterial: apiCreateInstallationMaterial, updateInstallationMaterial: apiUpdateInstallationMaterial, deleteInstallationMaterial: apiDeleteInstallationMaterial });
 
   const value = {
     state,
     fetchManagementData,
+    refreshCollection,
     ...productActions,
-    ...installationMaterialActions, // addInstallationMaterial, updateInstallationMaterial, deleteInstallationMaterial
-    ...clientActions, // Esto proporciona addClient, updateClient, deleteClient
+    ...installationMaterialActions,
+    ...clientActions,
     ...waterTypeActions,
     ...servicePriceActions,
     ...jugBrandActions,

@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect } from "react";
-import { createPortal } from "react-dom";
 import { useGestion } from "./context/GestionContext";
+import DraggableBottomSheet from "../../components/common/DraggableBottomSheet";
 import { useAuth } from "../../context/AuthContext";
 import { 
     importInstallationMaterialsBulk, 
@@ -106,12 +106,17 @@ const JsonImportModal = ({ isOpen, onClose, onImportSuccess }) => {
         }
     };
 
-    return createPortal(
-        <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-            <div className="bg-white dark:bg-gray-800 rounded-[2.5rem] w-full max-w-2xl shadow-2xl overflow-hidden border border-gray-100 dark:border-gray-700 flex flex-col max-h-[90vh]">
-                <div className="p-6 border-b border-gray-100 dark:border-gray-700 flex justify-between items-center bg-gray-50/50 dark:bg-gray-900/20 shrink-0">
+    return (
+        <DraggableBottomSheet
+            isOpen={isOpen}
+            onClose={onClose}
+            expandable={true}
+            maxWidth="max-w-2xl"
+            sheetClassName="bg-white dark:bg-gray-800 sm:rounded-[2.5rem]"
+        >
+                <div className="p-5 sm:p-6 border-b border-gray-100 dark:border-gray-700 flex justify-between items-center bg-gray-50/50 dark:bg-gray-900/20 shrink-0">
                     <div>
-                        <h2 className="text-xl font-black text-gray-800 dark:text-white uppercase tracking-tight flex items-center gap-2">
+                        <h2 className="text-lg sm:text-xl font-black text-gray-800 dark:text-white uppercase tracking-tight flex items-center gap-2">
                             <FaFileCode className="text-primary" /> Carga Masiva de Materiales Técnicos
                         </h2>
                         <p className="text-[10px] text-gray-500 font-bold uppercase tracking-widest mt-1">
@@ -123,7 +128,7 @@ const JsonImportModal = ({ isOpen, onClose, onImportSuccess }) => {
                     </button>
                 </div>
 
-                <div className="flex-1 overflow-y-auto p-8 space-y-6 custom-scrollbar">
+                <div className="flex-1 overflow-y-auto overscroll-contain p-5 sm:p-8 space-y-6 custom-scrollbar">
                     <div className="space-y-3">
                         <p className="text-[10px] font-black uppercase text-gray-400 tracking-widest flex items-center gap-2">
                             <FaChevronRight size={8}/> Estructura Requerida en JSON:
@@ -138,7 +143,7 @@ const JsonImportModal = ({ isOpen, onClose, onImportSuccess }) => {
                     <div className="space-y-3">
                         <label className="text-[10px] font-black uppercase text-gray-400 tracking-widest ml-1">Pega el JSON aquí:</label>
                         <textarea 
-                            className="w-full h-64 bg-gray-50 dark:bg-gray-900 border border-gray-100 dark:border-gray-700 rounded-2xl p-5 font-mono text-xs outline-none focus:ring-4 focus:ring-primary/5 transition-colors dark:text-white"
+                            className="w-full h-56 sm:h-64 bg-gray-50 dark:bg-gray-900 border border-gray-100 dark:border-gray-700 rounded-2xl p-4 sm:p-5 font-mono text-xs outline-none focus:ring-4 focus:ring-primary/5 transition-colors dark:text-white"
                             placeholder='[ { "name": "Bomba 1HP", "cost": 1500, "unit": "Pza", ... } ]'
                             value={jsonInput}
                             onChange={(e) => setJsonInput(e.target.value)}
@@ -146,7 +151,7 @@ const JsonImportModal = ({ isOpen, onClose, onImportSuccess }) => {
                     </div>
                 </div>
 
-                <div className="p-6 border-t border-gray-100 dark:border-gray-700 flex gap-3 bg-gray-50/50 dark:bg-gray-900/20 shrink-0">
+                <div className="p-5 sm:p-6 pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] border-t border-gray-100 dark:border-gray-700 flex gap-3 bg-gray-50/50 dark:bg-gray-900/20 shrink-0">
                     <button type="button" onClick={onClose} className="flex-1 py-4 bg-white dark:bg-gray-800 text-gray-500 font-black rounded-2xl uppercase tracking-widest text-[10px] border border-gray-200 dark:border-gray-700 shadow-sm">
                         Cancelar
                     </button>
@@ -162,9 +167,7 @@ const JsonImportModal = ({ isOpen, onClose, onImportSuccess }) => {
                         )}
                     </button>
                 </div>
-            </div>
-        </div>,
-        document.body
+        </DraggableBottomSheet>
     );
 };
 
@@ -255,12 +258,17 @@ const InstallationMaterialModal = ({ isOpen, onClose, materialToEdit, onSave, ca
     if (!isOpen) return null;
     const isEditing = !!materialToEdit;
 
-    return createPortal(
-        <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-            <div className="bg-white dark:bg-gray-800 rounded-[2.5rem] w-full max-w-lg shadow-2xl overflow-hidden border border-gray-100 dark:border-gray-700 flex flex-col max-h-[92vh]">
-                <div className="p-6 border-b border-gray-100 dark:border-gray-700 flex justify-between items-center bg-gray-50/50 dark:bg-gray-900/20 shrink-0">
+    return (
+        <DraggableBottomSheet
+            isOpen={isOpen}
+            onClose={onClose}
+            expandable={true}
+            maxWidth="max-w-lg"
+            sheetClassName="bg-white dark:bg-gray-800 sm:rounded-[2.5rem]"
+        >
+                <div className="p-5 sm:p-6 border-b border-gray-100 dark:border-gray-700 flex justify-between items-center bg-gray-50/50 dark:bg-gray-900/20 shrink-0">
                     <div>
-                        <h2 className="text-xl font-black text-gray-800 dark:text-white uppercase tracking-tight flex items-center gap-2">
+                        <h2 className="text-lg sm:text-xl font-black text-gray-800 dark:text-white uppercase tracking-tight flex items-center gap-2">
                             {isEditing ? <FaEdit className="text-primary" /> : <FaTools className="text-primary" />}
                             {isEditing ? "Editar Material de Instalación" : "Nuevo Material para Instalación"}
                         </h2>
@@ -273,8 +281,8 @@ const InstallationMaterialModal = ({ isOpen, onClose, materialToEdit, onSave, ca
                     </button>
                 </div>
 
-                <form onSubmit={handleSubmit} className="flex-1 flex flex-col overflow-hidden">
-                    <div className="flex-1 overflow-y-auto p-6 sm:p-8 space-y-4 custom-scrollbar">
+                <form onSubmit={handleSubmit} className="flex-1 flex flex-col overflow-hidden min-h-0">
+                    <div className="flex-1 overflow-y-auto overscroll-contain p-5 sm:p-8 space-y-4 custom-scrollbar">
                         {/* Nombre y Código */}
                         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                             <div className="sm:col-span-2">
@@ -433,7 +441,7 @@ const InstallationMaterialModal = ({ isOpen, onClose, materialToEdit, onSave, ca
                         </div>
                     </div>
 
-                    <div className="p-6 border-t border-gray-100 dark:border-gray-700 flex gap-3 bg-gray-50/50 dark:bg-gray-900/20 shrink-0">
+                    <div className="p-5 sm:p-6 pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] border-t border-gray-100 dark:border-gray-700 flex gap-3 bg-gray-50/50 dark:bg-gray-900/20 shrink-0">
                         <button type="button" onClick={onClose} disabled={isSaving} className="flex-1 py-3 bg-white dark:bg-gray-800 text-gray-500 font-black rounded-2xl uppercase tracking-widest text-[10px] border border-gray-200 dark:border-gray-700">
                             Cancelar
                         </button>
@@ -447,9 +455,7 @@ const InstallationMaterialModal = ({ isOpen, onClose, materialToEdit, onSave, ca
                         </button>
                     </div>
                 </form>
-            </div>
-        </div>,
-        document.body
+        </DraggableBottomSheet>
     );
 };
 
@@ -603,9 +609,15 @@ const ManageInstallationCategoriesModal = ({ isOpen, categories = [], materials 
         }
     };
 
-    return createPortal(
-        <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-            <div className="bg-white dark:bg-gray-800 rounded-3xl w-full max-w-lg shadow-2xl border border-gray-100 dark:border-gray-700 p-6 space-y-5">
+    return (
+        <DraggableBottomSheet
+            isOpen={isOpen}
+            onClose={onClose}
+            expandable={true}
+            maxWidth="max-w-lg"
+            sheetClassName="bg-white dark:bg-gray-800"
+        >
+            <div className="p-5 sm:p-6 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))] space-y-5 overflow-y-auto overscroll-contain flex-1 custom-scrollbar">
                 <div className="flex items-start justify-between">
                     <div>
                         <h3 className="text-base sm:text-lg font-black text-gray-900 dark:text-white flex items-center gap-2">
@@ -802,8 +814,7 @@ const ManageInstallationCategoriesModal = ({ isOpen, categories = [], materials 
                     </button>
                 </div>
             </div>
-        </div>,
-        document.body
+        </DraggableBottomSheet>
     );
 };
 
@@ -815,7 +826,7 @@ const Inventario = () => {
     const canCreate = can('ingenieria.inventario', 'crear');
     const canEdit = can('ingenieria.inventario', 'editar');
     const canDelete = can('ingenieria.inventario', 'eliminar');
-    const { state, addInstallationMaterial, updateInstallationMaterial, deleteInstallationMaterial, fetchManagementData } = useGestion();
+    const { state, addInstallationMaterial, updateInstallationMaterial, deleteInstallationMaterial, refreshCollection } = useGestion();
     const { installationMaterials = [], loading } = state;
 
     const [techCategories, setTechCategories] = useState([]);
@@ -1012,8 +1023,88 @@ const Inventario = () => {
                 </div>
             </div>
             
-            {/* Tabla de Materiales */}
-            <div className="bg-white dark:bg-gray-800 rounded-3xl border border-gray-100 dark:border-gray-700 shadow-xs overflow-hidden">
+            {/* Vista de Tarjetas en Celular (sin scroll horizontal) */}
+            <div className="md:hidden space-y-3">
+                {loading ? (
+                    <div className="p-12 text-center bg-white dark:bg-gray-800 rounded-3xl border border-gray-100 dark:border-gray-700">
+                        <div className="animate-spin rounded-full h-8 w-8 border-t-2 border-primary mx-auto"></div>
+                    </div>
+                ) : filteredMaterials.length === 0 ? (
+                    <div className="p-10 text-center bg-white dark:bg-gray-800 rounded-3xl border border-gray-100 dark:border-gray-700 text-gray-400 font-bold text-sm">
+                        No hay materiales registrados en esta categoría técnica.
+                    </div>
+                ) : (
+                    filteredMaterials.map((item) => {
+                        const isLowStock = (parseInt(item.stock, 10) || 0) <= (parseInt(item.minStock, 10) || 5);
+                        return (
+                            <div
+                                key={item.id}
+                                className="p-4 bg-white dark:bg-gray-800 rounded-3xl border border-gray-100 dark:border-gray-700 shadow-xs space-y-3"
+                            >
+                                <div className="flex items-start gap-3">
+                                    <div className="h-12 w-12 rounded-2xl overflow-hidden bg-gray-50 dark:bg-gray-900 flex items-center justify-center border border-gray-100 dark:border-gray-700 shrink-0">
+                                        {item.imageUrl ? (
+                                            <img src={item.imageUrl} alt={item.name} className="h-full w-full object-cover" />
+                                        ) : (
+                                            <FaBoxOpen className="text-gray-300 text-lg" />
+                                        )}
+                                    </div>
+                                    <div className="min-w-0 flex-1">
+                                        <p className="font-bold text-gray-900 dark:text-white text-sm leading-snug">{item.name}</p>
+                                        <div className="flex items-center gap-2 flex-wrap mt-1">
+                                            <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-xl bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-300">
+                                                {item.category || "General"}
+                                            </span>
+                                            {item.code && <span className="text-[11px] font-mono text-gray-400">{item.code}</span>}
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div className="flex items-center justify-between pt-2.5 border-t border-gray-100 dark:border-gray-700/70 gap-2">
+                                    <div className="flex items-center gap-4">
+                                        <div>
+                                            <span className="block text-[11px] font-bold uppercase text-gray-400">Stock</span>
+                                            <span className={`text-sm font-black ${isLowStock ? 'text-amber-500' : 'text-gray-900 dark:text-white'}`}>
+                                                {item.stock} <span className="text-xs font-semibold text-gray-400">{item.unit || "Pza"}</span>
+                                            </span>
+                                        </div>
+                                        <div>
+                                            <span className="block text-[11px] font-bold uppercase text-gray-400">Costo</span>
+                                            <span className="text-sm font-black text-gray-900 dark:text-white">
+                                                ${(parseFloat(item.cost) || 0).toFixed(2)}
+                                            </span>
+                                        </div>
+                                    </div>
+
+                                    <div className="flex items-center gap-2">
+                                        {canEdit && (
+                                            <button
+                                                onClick={() => { setMaterialToEdit(item); setIsModalOpen(true); }}
+                                                className="h-10 w-10 flex items-center justify-center bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-300 rounded-xl active:scale-95 transition-transform"
+                                                title="Editar material"
+                                            >
+                                                <FaEdit size={15} />
+                                            </button>
+                                        )}
+                                        {canDelete && (
+                                            <button
+                                                onClick={() => handleDelete(item.id, item.name)}
+                                                className="h-10 w-10 flex items-center justify-center bg-rose-50 dark:bg-rose-900/30 text-rose-600 dark:text-rose-400 rounded-xl active:scale-95 transition-transform"
+                                                title="Eliminar material"
+                                            >
+                                                <FaTrash size={15} />
+                                            </button>
+                                        )}
+                                    </div>
+                                </div>
+                            </div>
+                        );
+                    })
+                )}
+            </div>
+
+            {/* Tabla de Materiales (Escritorio) */}
+            <div className="hidden md:block bg-white dark:bg-gray-800 rounded-3xl border border-gray-100 dark:border-gray-700 shadow-xs overflow-hidden">
                 <div className="overflow-x-auto">
                     <table className="min-w-full text-left">
                         <thead>
@@ -1130,7 +1221,7 @@ const Inventario = () => {
                 <JsonImportModal
                     isOpen={isImportModalOpen}
                     onClose={() => setIsImportModalOpen(false)}
-                    onImportSuccess={fetchManagementData}
+                    onImportSuccess={() => refreshCollection('installationMaterials')}
                 />
             )}
         </div>

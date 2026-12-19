@@ -14,6 +14,7 @@ import OrderLayout from "../../../layouts/OrderLayout";
 import { useConfig } from "../../../context/ConfigContext";
 import { useAuth } from "../../../context/AuthContext";
 import { useHaptic } from "../../../hooks/useHaptic";
+import DraggableBottomSheet from "../../../components/common/DraggableBottomSheet";
 import "../../../animations.css";
 
 // ====================================================================
@@ -41,8 +42,14 @@ const WaterInfoModal = ({ waterName, onClose }) => {
   const info = WATER_INFO[infoKey];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
-      <div className="bg-white dark:bg-gray-800 w-full max-w-sm rounded-t-2xl sm:rounded-2xl shadow-2xl overflow-hidden animate-in slide-in-from-bottom-10 sm:zoom-in-95 duration-200 relative pb-6 sm:pb-0">
+    <DraggableBottomSheet
+      isOpen={true}
+      onClose={onClose}
+      expandable={false}
+      maxWidth="max-w-sm"
+      sheetClassName="bg-white dark:bg-gray-800"
+    >
+      <div className="relative overflow-y-auto overscroll-contain">
         <button 
           onClick={onClose}
           className="absolute top-3 right-3 p-2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 rounded-full hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors z-10"
@@ -57,8 +64,8 @@ const WaterInfoModal = ({ waterName, onClose }) => {
           <h3 className={`text-2xl font-black ${info.color}`}>{info.title}</h3>
         </div>
         
-        <div className="p-6 pt-4">
-          <p className="text-gray-600 dark:text-gray-300 text-lg leading-relaxed">
+        <div className="p-6 pt-4 pb-[max(1.5rem,env(safe-area-inset-bottom,0px))]">
+          <p className="text-gray-600 dark:text-gray-300 text-base sm:text-lg leading-relaxed">
             {info.description}
           </p>
           <button 
@@ -69,7 +76,7 @@ const WaterInfoModal = ({ waterName, onClose }) => {
           </button>
         </div>
       </div>
-    </div>
+    </DraggableBottomSheet>
   );
 };
 
